@@ -1,5 +1,8 @@
 name: Official RMG acceptance benchmark
 on:
+  push:
+    branches: [main]
+    paths: ['rmg_desktop/backend.py', 'rmg_desktop/model.py', 'scripts/benchmark.py', '.github/workflows/benchmark.yml']
   workflow_dispatch:
     inputs:
       version:
@@ -19,7 +22,7 @@ jobs:
           python-version: '3.12'
       - name: Execute both routes
         env:
-          RMG_VERSION: ${{ inputs.version }}
+          RMG_VERSION: ${{ inputs.version || '4.0.0' }}
         run: python scripts/benchmark.py --version "$RMG_VERSION"
       - uses: actions/upload-artifact@v4
         if: always()

@@ -21,7 +21,7 @@ The update check runs on launch; subsequent releases are installed alongside exi
 - `rmg_desktop/gui.py` — native Tk desktop interface and asynchronous job management.
 - `scripts/benchmark.py` — first independent command-line vs wrapper acceptance test.
 - `installer.iss` — Windows installer configuration.
-- `.github/workflows/` — Windows build and manually dispatched scientific benchmark.
+- `.github/workflows/` — Windows build and scientific benchmark workflow.
 
 ## Scientific verification
 
@@ -39,7 +39,7 @@ Run the scientific benchmark with Docker:
 python scripts/benchmark.py --version 4.0.0
 ```
 
-The benchmark writes results (including both run directories) under `benchmark-results/`. GitHub Actions also contains a manually dispatched benchmark workflow. RMG runs may require substantial disk, memory and time.
+The benchmark writes results (including both run directories) under `benchmark-results/`. GitHub Actions also runs the pinned 4.0.0 benchmark when core execution or model-generation files change; it can be manually dispatched for other versions. RMG runs may require substantial disk, memory and time.
 
 ## Limitations
 
