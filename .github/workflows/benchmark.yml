@@ -1,0 +1,28 @@
+name: Official RMG acceptance benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Official RMG release (numeric tag, no v)
+        default: '4.0.0'
+        required: true
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Execute both routes
+        env:
+          RMG_VERSION: ${{ inputs.version }}
+        run: python scripts/benchmark.py --version "$RMG_VERSION"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acceptance-results
+          path: benchmark-results/
