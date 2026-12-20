@@ -2,12 +2,12 @@
 
 An independent Windows desktop frontend for [Reaction Mechanism Generator (RMG-Py)](https://github.com/ReactionMechanismGenerator/RMG-Py). The application manages the official engine and provides a graphical workflow; it does not fork, patch, or redistribute the RMG source or database.
 
-**Status: 0.1.0 development preview.** End-to-end verification on Windows and the official scientific acceptance benchmark are still pending.
+**Status: 0.1.0 development preview.** The Windows installer build, desktop-window smoke test, and [official RMG 4.0.0 ethane acceptance benchmark](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/50550575798) passed. Full interactive Windows verification remains pending.
 
 ## Getting started
 
 1. Install and start [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) with Linux containers (WSL 2). Review Docker's terms and any hardware requirements first. Docker installation and elevation are separate from the wrapper.
-2. Install RMG Desktop using the Windows installer produced by the Windows build workflow, or use Python 3.12 with Tkinter and run `python launch.py`.
+2. Install RMG Desktop using the Windows installer available on [GitHub Releases](https://github.com/f-ritz/rmg-windows-wrapper/releases), or use Python 3.12 with Tkinter and run `python launch.py`.
 3. On first launch, the application requests the latest stable GitHub release and downloads the matching official Docker image (`reactionmechanismgenerator/rmg:<version>`). The version, image ID and RMG/database Git commits must pass verification before the engine is registered. This download may be large.
 4. Use the gas reactor form, load the official ethane pyrolysis example directly from the installed image, or open your own RMG input file. Review the generated input before launching.
 5. Select an engine and a project directory, choose the process count, then run. Each run gets its own directory, complete input, log and provenance record. Stop a running container from the Execution tab. Open its output directory or RMG's native HTML mechanism report.
@@ -25,7 +25,7 @@ The update check runs on launch; subsequent releases are installed alongside exi
 
 ## Scientific verification
 
-The canonical first test is the [minimal ethane pyrolysis example in the official RMG user's guide](https://reactionmechanismgenerator.github.io/RMG-Py/users/rmg/examples.html). The example uses ethane at 1350 K and 1 bar, with a target conversion of 0.9. The test retrieves the reference from the same pinned official image, independently generates the corresponding GUI input, compares their Python syntax trees, runs both with the same engine and one process, and strictly compares normalized final CHEMKIN and species dictionary contents. This is deliberately a stringent first acceptance check; no equivalence is asserted until an actual benchmark passes. Scientific comparison of profiles and tolerant order-independent numeric comparison are future work.
+The canonical first test is the [minimal ethane pyrolysis example in the official RMG user's guide](https://reactionmechanismgenerator.github.io/RMG-Py/users/rmg/examples.html). The example uses ethane at 1350 K and 1 bar, with a target conversion of 0.9. The test retrieves the reference from the same pinned official image, independently generates the corresponding GUI input, compares their Python syntax trees, runs both with the same engine and one process, and strictly compares normalized final CHEMKIN and species dictionary contents. The pinned RMG 4.0.0 benchmark passed for this development preview: the normalized CHEMKIN mechanisms and species dictionaries were identical. This validates this one case, not all possible RMG models. Scientific comparison of profiles and tolerant order-independent numeric comparison are future work.
 
 Run the unit tests locally:
 

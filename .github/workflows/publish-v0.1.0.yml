@@ -1,0 +1,55 @@
+name: Publish v0.1.0 installer
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v0.1.0.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download verified Windows installer
+        run: |
+          set -euo pipefail
+          test "$(gh run view 50550575714 --json conclusion --jq .conclusion)" = success
+          test "$(gh run view 50550575714 --json headSha --jq .headSha)" = 00921676e5d7368d0e588a3a51a4717d15f6d177
+          test "$(gh run view 50550575798 --json conclusion --jq .conclusion)" = success
+          test "$(gh run view 50550575798 --json headSha --jq .headSha)" = 00921676e5d7368d0e588a3a51a4717d15f6d177
+          gh run download 50550575714 --name RMG-Desktop-Windows-Installer --dir release
+          test -s release/RMG-Desktop-Setup-0.1.0.exe
+          cd release
+          sha256sum RMG-Desktop-Setup-0.1.0.exe > SHA256SUMS.txt
+      - name: Publish development prerelease
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.0 >/dev/null 2>&1; then
+            gh release view v0.1.0 --json assets --jq '.assets[].name' | grep -Fx RMG-Desktop-Setup-0.1.0.exe
+            exit 0
+          fi
+          cat > notes.md <<'EOF'
+          Initial Windows development preview of an independent desktop frontend for RMG-Py.
+
+          **Features**
+          - Graphical gas reactor setup and raw RMG input editor.
+          - Automatic discovery and download of the latest stable official RMG image.
+          - Versioned engine management, job controls, live logs and provenance.
+          - Official RMG HTML mechanism output access.
+
+          **Validation**
+          - Windows installer built successfully; seven unit tests and desktop-window smoke test passed.
+          - The official RMG 4.0.0 ethane pyrolysis acceptance benchmark passed: identical input syntax trees, normalized CHEMKIN mechanisms and species dictionaries.
+          - [Windows build](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/50550575714)
+          - [Scientific acceptance benchmark](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/50550575798)
+
+          **Installation**
+          Install and start Docker Desktop with Linux containers/WSL 2 enabled, then run the attached Windows installer. The wrapper retrieves the official engine at first launch; no upstream source or database files are modified.
+
+          This is a prerelease. Full interactive Windows testing and broader scientific coverage remain outstanding.
+          EOF
+          gh release create v0.1.0 release/RMG-Desktop-Setup-0.1.0.exe release/SHA256SUMS.txt --target 00921676e5d7368d0e588a3a51a4717d15f6d177 --title "RMG Desktop v0.1.0" --prerelease --notes-file notes.md
