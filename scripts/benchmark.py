@@ -1,6 +1,6 @@
 """Compare official website example run directly vs wrapper-generated input.
 
-Requires Podman and the official release image; no host RMG install.
+Requires Linux build dependencies and internet access.
 """
 import argparse
 import ast
@@ -34,10 +34,10 @@ def main():
     ref = backend.prepare_run(args.output, official, engine, name="reference")
     candidate = backend.prepare_run(args.output, generated, engine, name="wrapper")
     # Independent command-line reference using upstream documented CLI.
-    direct = backend.runtime("run", "--rm", "--network", "none",
-              *backend.mount_args(ref), "--workdir", "/work", "--entrypoint", "conda",
-              engine.image_id, "run", "--no-capture-output", "-n", "rmg_env", "python",
-              "/rmg/RMG-Py/rmg.py", "-n", "1", "-o", "/work", "/work/input.py")
+    base = Path.home() / ".local/share/rmg-desktop" / engine.build
+    direct = [str(base / "bin/micromamba"), "run", "-p", str(base / "env"),
+              "python", str(base / "RMG-Py/rmg.py"), "-n", "1",
+              "-o", str(ref), str(ref / "input.py")]
     code = backend.stream(direct, lambda s: print(s, end="", flush=True))
     backend.finish(ref, "completed" if code == 0 else "failed", code)
     if code:

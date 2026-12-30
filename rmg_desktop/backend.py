@@ -1,10 +1,10 @@
-"""Run the official RMG image without changing upstream code or database files."""
+"""Run official RMG releases without changing upstream code or database files."""
 import ast
 import hashlib
 import json
 import os
 import re
-import shutil
+from . import source
 import subprocess
 import urllib.request
 import uuid
@@ -15,7 +15,6 @@ from pathlib import Path
 from . import __version__
 
 RELEASES = "https://api.github.com/repos/ReactionMechanismGenerator/RMG-Py/releases/latest"
-IMAGE = "docker.io/reactionmechanismgenerator/rmg"
 UPSTREAM = "/rmg/RMG-Py"
 EXAMPLE = UPSTREAM + "/examples/rmg/minimal/input.py"
 VERSION_RE = re.compile(r"v?(\d+\.\d+\.\d+)")
@@ -66,7 +65,6 @@ def inspect_engine(*args, timeout=60):
 
 def provision(emit):
     if not WINDOWS:
-        available()
         return
     home = app_data()
     home.mkdir(parents=True, exist_ok=True)
@@ -90,12 +88,19 @@ def provision(emit):
     if capture(guest("uname","-m")) != "x86_64":
         raise RuntimeError("This preview requires x64 Windows.")
     try:
-        available()
-    except (OSError, RuntimeError):
-        for args in (["apt-get","update"], ["env","DEBIAN_FRONTEND=noninteractive","apt-get","install","-y","podman","ca-certificates"]):
+        capture(guest("id", "rmgdesktop"))
+    except RuntimeError:
+        capture(guest("useradd", "-m", "-s", "/bin/bash", "rmgdesktop"))
+    packages = ["build-essential", "git", "curl", "bzip2", "libxrender1", "ca-certificates", "python3"]
+    try:
+        status = capture(guest("dpkg-query", "-W", "-f=${Status}\\n", *packages))
+    except RuntimeError:
+        status = ""
+    if status.count("install ok installed") != len(packages):
+        for args in (["apt-get", "update"], ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", *packages]):
             if stream(guest(*args), emit):
                 raise RuntimeError("Ubuntu package setup failed. Check the log and retry.")
-        available()
+
 
 def owned():
     if WINDOWS and not (app_data() / "managed-wsl").is_file():
@@ -133,46 +138,56 @@ class Engine:
             raise ValueError("Invalid OCI image ID.")
 
 def installed():
-    path = app_data() / "podman-engines.json"
-    if not path.exists():
-        return []
-    return [Engine(**item) for item in json.loads(path.read_text(encoding="utf-8"))]
+    engines = []
+    for filename, cls in (("podman-engines.json", Engine), ("source-engines.json", source.SourceEngine)):
+        path = app_data() / filename
+        if path.exists():
+            engines.extend(cls(**item) for item in json.loads(path.read_text(encoding="utf-8")))
+    return engines
+
 
 def save_engine(engine):
-    data = [e for e in installed() if e.image_id != engine.image_id] + [engine]
-    directory = app_data()
-    directory.mkdir(parents=True, exist_ok=True)
-    tmp = directory / "podman-engines.tmp"
-    tmp.write_text(json.dumps([asdict(e) for e in data], indent=2), encoding="utf-8")
-    tmp.replace(directory / "podman-engines.json")
+    native = isinstance(engine, source.SourceEngine)
+    path = app_data() / ("source-engines.json" if native else "podman-engines.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = [asdict(e) for e in installed() if type(e) is type(engine) and e != engine]
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data + [asdict(engine)], indent=2), encoding="utf-8")
+    tmp.replace(path)
 
-def verify_engine(version, ref):
-    details = json.loads(inspect_engine("image", "inspect", ref))[0]
-    image_id = "sha256:" + details["Id"].removeprefix("sha256:")
-    digest = next((x for x in details.get("RepoDigests", []) if x.startswith(IMAGE + "@")), "")
-    actual = inspect_engine("run", "--rm", "--network", "none", "--entrypoint", "conda", image_id,
-        "run", "--no-capture-output", "-n", "rmg_env", "python", "-c",
-        "import os, rmgpy; assert os.path.isdir(rmgpy.settings['database.directory']); print(rmgpy.__version__)",
-        timeout=180).splitlines()[-1].strip()
-    if version_tag(actual) != version:
-        raise RuntimeError(f"Release tag {version} does not match installed RMG version {actual}.")
-    def commit(path):
-        return inspect_engine("run", "--rm", "--network", "none", "--entrypoint", "git", image_id, "-C", path, "rev-parse", "HEAD")
-    engine = Engine(version, image_id, digest, commit(UPSTREAM), commit("/rmg/RMG-database"))
+
+def shell(script, *args):
+    owned()
+    cmd = ["bash", "-c", script, "rmg-desktop", *args]
+    if WINDOWS:
+        return ["wsl.exe", "-d", DISTRO, "-u", "rmgdesktop", "--cd", "/", "--exec", *cmd]
+    return cmd
+
+
+def verify_engine(version, build):
+    fields = capture(shell(source.IDENTITY, build)).splitlines()
+    return source.SourceEngine(version, build, *fields)
+
+
+def check(engine):
+    if verify_engine(engine.version, engine.build) != engine:
+        raise RuntimeError("Source installation identity changed. Reinstall this version.")
+
+
+def install(version, emit):
+    tag = version_tag(version)
+    build = uuid.uuid4().hex
+    if stream(shell(source.INSTALL, build, tag), emit):
+        raise RuntimeError("Source installation failed. Check the build log and matching release tags.")
+    engine = verify_engine(tag, build)
     save_engine(engine)
     return engine
 
-def install(version, emit):
-    available()
-    tag = version_tag(version)
-    ref = IMAGE + ":" + tag
-    emit(f"Downloading official image {ref} …\n")
-    if stream(runtime("pull", ref), emit):
-        raise RuntimeError("Image download failed. The release's OCI image may not be published yet.")
-    emit("Verifying engine, database and image identity …\n")
-    return verify_engine(tag, ref)
 
 def example(engine):
+    if isinstance(engine, source.SourceEngine):
+        check(engine)
+        return capture(shell(source.COMMON + 'cat "$base/RMG-Py/examples/rmg/minimal/input.py"', engine.build)) + "\n"
     return inspect_engine("run", "--rm", "--network", "none", "--entrypoint", "cat",
                   engine.image_id, EXAMPLE) + "\n"
 
@@ -201,6 +216,12 @@ def prepare_run(root, source, engine, *, name="run"):
 def run_command(engine, folder, name, cpus=1):
     if not isinstance(cpus, int) or cpus < 1:
         raise ValueError("Process count must be a positive integer.")
+    if isinstance(engine, source.SourceEngine):
+        check(engine)
+        path = str(Path(folder).resolve())
+        if WINDOWS:
+            path = capture(guest("wslpath", "-a", "-u", path))
+        return shell(source.RUN, engine.build, path, stop_flag(name), str(cpus), source.SUPERVISOR)
     return runtime("run", "--rm", "--name", name, "--network", "none",
             *mount_args(folder), "--workdir", "/work", "--entrypoint", "conda",
             engine.image_id, "run", "--no-capture-output", "-n", "rmg_env",
@@ -228,5 +249,13 @@ def run(engine, folder, name, cpus, emit):
     if not complete:
         raise RuntimeError(f"Run was stopped or failed (exit {code}); check the log and output folder.")
 
-def stop(name):
+def stop_flag(name):
+    if not re.fullmatch("[a-zA-Z0-9-]+", name):
+        raise ValueError("Invalid job name")
+    return name + ".stop"
+
+
+def stop(name, engine):
+    if isinstance(engine, source.SourceEngine):
+        return capture(shell('touch "$HOME/.local/share/rmg-desktop/$1"', stop_flag(name)))
     return inspect_engine("stop", "--time", "5", name, timeout=30)

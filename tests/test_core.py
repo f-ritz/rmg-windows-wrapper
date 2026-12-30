@@ -56,8 +56,8 @@ class BackendTests(unittest.TestCase):
             backend.save_engine(second)
             self.assertEqual(backend.installed(),[self.engine,second])
 
-    def test_failed_pull_does_not_register(self):
-        with patch.object(backend,"available"),patch.object(backend,"stream",return_value=1),patch.object(backend,"verify_engine") as verify:
+    def test_failed_build_does_not_register(self):
+        with patch.object(backend,"WINDOWS",False),patch.object(backend,"stream",return_value=1),patch.object(backend,"verify_engine") as verify:
             with self.assertRaises(RuntimeError): backend.install("4.0.0",lambda _:None)
             verify.assert_not_called()
 
@@ -74,3 +74,27 @@ class RuntimeTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,"Unrecognized"):
                 backend.provision(print)
             call.assert_called_once()
+
+@patch.object(backend, "WINDOWS", False)
+class SourceTests(unittest.TestCase):
+    def test_install_and_run(self):
+        with TemporaryDirectory() as d, patch.object(backend, "app_data", return_value=Path(d)), patch.object(
+                backend, "stream", return_value=0) as stream, patch.object(
+                backend, "capture", return_value="a"*40+"\n"+"b"*40+"\n"+"c"*64):
+            engine = backend.install("v4.0.0", print)
+            self.assertEqual(stream.call_args.args[0][-1], "4.0.0")
+            self.assertEqual(backend.installed(), [engine])
+            cmd = backend.run_command(engine, Path(d)/"a b", "job", 2)
+            self.assertIn(str(Path(d).resolve()/"a b"), cmd)
+            self.assertIn("job.stop", cmd)
+            self.assertNotIn("podman", cmd)
+            with patch.object(backend, "capture", return_value="d"*40+"\n"+"b"*40+"\n"+"c"*64):
+                with self.assertRaises(RuntimeError):
+                    backend.check(engine)
+
+    def test_unverified_install(self):
+        with patch.object(backend, "stream", return_value=0), patch.object(
+                backend, "capture", side_effect=RuntimeError), patch.object(backend, "save_engine") as save:
+            with self.assertRaises(RuntimeError):
+                backend.install("4.0.0", print)
+            save.assert_not_called()

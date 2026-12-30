@@ -107,7 +107,7 @@ class App(tk.Tk):
         scroll.pack(side="right",fill="y")
         self.log.configure(yscrollcommand=scroll.set)
         self.log.pack(fill="both",expand=True)
-        ttk.Label(self, text="Official RMG engine and database • Each run preserves its inputs and provenance", padding=(14,4)).pack(anchor="w")
+        ttk.Label(self, text="Run trusted inputs only • Source engines can access Windows files and the network", padding=(14,4)).pack(anchor="w")
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(100, self.poll)
         self.after(250, lambda:self.check(True))
@@ -122,7 +122,7 @@ class App(tk.Tk):
 
     def refresh(self):
         self.engines = backend.installed()
-        labels = [f"{e.version} · {e.image_id[7:19]}" for e in self.engines]
+        labels = [(f"{e.version} · source {e.build[:8]}" if isinstance(e, backend.source.SourceEngine) else f"{e.version} · Podman {e.image_id[7:15]}") for e in self.engines]
         self.eng.configure(values=labels)
         if labels and self.engine_var.get() not in labels:
             self.engine_var.set(labels[-1])
@@ -187,7 +187,7 @@ class App(tk.Tk):
 
     def check(self, first):
         if backend.WINDOWS and not (backend.app_data() / "managed-wsl").exists():
-            if not messagebox.askyesno("Set up RMG", "Install a dedicated Ubuntu environment in WSL2, Podman and the official RMG image? This downloads several GB. Windows may require approval and a restart."):
+            if not messagebox.askyesno("Set up RMG", "Install a dedicated Ubuntu environment in WSL2, Micromamba and official RMG sources? This downloads several GB. Windows may require approval and a restart."):
                 self.status.set("Setup deferred")
                 return
             self.tabs.select(self.execution)
@@ -200,10 +200,10 @@ class App(tk.Tk):
                     self.event("status","Offline • existing engines available")
                     self.event("log",f"Update check failed: {e}\n"); return
                 raise
-            matches=[e for e in engines if e.version==version]
+            matches=[e for e in engines if isinstance(e, backend.source.SourceEngine) and e.version==version]
             if matches:
                 try:
-                    backend.inspect_engine("image","inspect",matches[-1].image_id)
+                    backend.check(matches[-1])
                     self.event("status","RMG "+version+" available"); return
                 except RuntimeError: pass
             if not engines:
@@ -272,6 +272,7 @@ class App(tk.Tk):
             source=self.source.get("1.0","end-1c")
             folder=backend.prepare_run(root,source,engine)
         except Exception as e: messagebox.showerror("Cannot run",str(e)); return
+        self.running_engine=engine
         self.folder=folder; self.job="rmg-desktop-"+uuid.uuid4().hex
         name=self.job
         self.tabs.select(self.execution); self.status.set("Running RMG…")
@@ -285,7 +286,7 @@ class App(tk.Tk):
         name=self.job
         if name:
             def stop():
-                try: backend.stop(name); self.event("status","Stopping…")
+                try: backend.stop(name, self.running_engine); self.event("status","Stopping…")
                 except Exception as e: self.event("log",f"Stop request: {e}\n")
             threading.Thread(target=stop,daemon=True).start()
 
