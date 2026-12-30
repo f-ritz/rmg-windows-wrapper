@@ -33,6 +33,7 @@ class BackendTests(unittest.TestCase):
         for tag in ("latest","4.0.0-rc1","4.0.0; evil"):
             with self.assertRaises(ValueError): backend.version_tag(tag)
 
+    @patch.object(backend,"WINDOWS",False)
     def test_run_isolation(self):
         with TemporaryDirectory() as d:
             folder=backend.prepare_run(d,GasCase().render(),self.engine)
@@ -40,7 +41,7 @@ class BackendTests(unittest.TestCase):
             data=json.loads((folder/"run.json").read_text())
             self.assertEqual(data["engine"]["image_id"],self.engine.image_id)
             cmd=backend.run_command(self.engine,folder,"test",2)
-            self.assertIn(self.engine.image_id,cmd)
+            self.assertIn(self.engine.image_id[7:],cmd)
             self.assertIn("none",cmd)
             self.assertIn("/work/input.py",cmd)
             self.assertNotIn("latest",cmd)
@@ -55,10 +56,21 @@ class BackendTests(unittest.TestCase):
             backend.save_engine(second)
             self.assertEqual(backend.installed(),[self.engine,second])
 
-    def test_failed_docker_does_not_register(self):
+    def test_failed_pull_does_not_register(self):
         with patch.object(backend,"available"),patch.object(backend,"stream",return_value=1),patch.object(backend,"verify_engine") as verify:
             with self.assertRaises(RuntimeError): backend.install("4.0.0",lambda _:None)
             verify.assert_not_called()
 
 if __name__=="__main__":
     unittest.main()
+
+class RuntimeTests(unittest.TestCase):
+    @patch.object(backend,"WINDOWS",True)
+    def test_wsl(self):
+        self.assertEqual(backend.runtime("info"),["wsl.exe","-d",backend.DISTRO,"-u","root","--cd","/","--exec","podman","info"])
+    @patch.object(backend,"WINDOWS",True)
+    def test_existing_distribution(self):
+        with TemporaryDirectory() as d, patch.object(backend,"app_data",return_value=Path(d)), patch.object(backend,"capture",return_value=backend.DISTRO) as call:
+            with self.assertRaisesRegex(RuntimeError,"Unrecognized"):
+                backend.provision(print)
+            call.assert_called_once()

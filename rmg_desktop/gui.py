@@ -47,7 +47,7 @@ class App(tk.Tk):
         self.eng.pack(side="left", padx=8)
         self.check_button = ttk.Button(top, text="Check / install RMG", command=lambda: self.check(False))
         self.check_button.pack(side="left")
-        ttk.Button(top, text="Docker setup", command=lambda: webbrowser.open("https://docs.docker.com/desktop/setup/install/windows-install/")).pack(side="left", padx=5)
+        ttk.Button(top, text="WSL setup", command=self.setup_wsl).pack(side="left", padx=5)
         ttk.Label(top, textvariable=self.status, wraplength=340).pack(side="right")
         tabs = ttk.Notebook(self)
         tabs.pack(fill="both", expand=True, padx=12, pady=(0,8))
@@ -111,6 +111,14 @@ class App(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(100, self.poll)
         self.after(250, lambda:self.check(True))
+
+    def setup_wsl(self):
+        import ctypes
+        if self.busy:
+            return
+        if messagebox.askyesno("Windows setup", "Enable WSL without a default Linux distribution? Approve the Windows prompt, restart if requested, then reopen RMG Desktop. If WSL is already installed, use Windows Update to keep it current."):
+            if ctypes.windll.shell32.ShellExecuteW(None, "runas", "wsl.exe", "--install --no-distribution", None, 1) <= 32:
+                messagebox.showerror("Windows setup", "WSL setup could not start.")
 
     def refresh(self):
         self.engines = backend.installed()
@@ -178,8 +186,13 @@ class App(tk.Tk):
         self.after(100,self.poll)
 
     def check(self, first):
+        if backend.WINDOWS and not (backend.app_data() / "managed-wsl").exists():
+            if not messagebox.askyesno("Set up RMG", "Install a dedicated Ubuntu environment in WSL2, Podman and the official RMG image? This downloads several GB. Windows may require approval and a restart."):
+                self.status.set("Setup deferred")
+                return
+            self.tabs.select(self.execution)
         def action():
-            backend.available()
+            backend.provision(lambda s:self.event("log",s))
             engines=backend.installed()
             try: version=backend.latest_release()
             except Exception as e:
@@ -190,7 +203,7 @@ class App(tk.Tk):
             matches=[e for e in engines if e.version==version]
             if matches:
                 try:
-                    backend.docker("image","inspect",matches[-1].image_id)
+                    backend.inspect_engine("image","inspect",matches[-1].image_id)
                     self.event("status","RMG "+version+" available"); return
                 except RuntimeError: pass
             if not engines:

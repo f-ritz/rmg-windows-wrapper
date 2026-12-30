@@ -1,6 +1,6 @@
 """Compare official website example run directly vs wrapper-generated input.
 
-Requires Docker Linux containers and the official release image; no host RMG install.
+Requires Podman and the official release image; no host RMG install.
 """
 import argparse
 import ast
@@ -34,10 +34,10 @@ def main():
     ref = backend.prepare_run(args.output, official, engine, name="reference")
     candidate = backend.prepare_run(args.output, generated, engine, name="wrapper")
     # Independent command-line reference using upstream documented CLI.
-    direct = ["docker", "run", "--rm", "--network", "none",
+    direct = backend.runtime("run", "--rm", "--network", "none",
               *backend.mount_args(ref), "--workdir", "/work", "--entrypoint", "conda",
               engine.image_id, "run", "--no-capture-output", "-n", "rmg_env", "python",
-              "/rmg/RMG-Py/rmg.py", "-n", "1", "-o", "/work", "/work/input.py"]
+              "/rmg/RMG-Py/rmg.py", "-n", "1", "-o", "/work", "/work/input.py")
     code = backend.stream(direct, lambda s: print(s, end="", flush=True))
     backend.finish(ref, "completed" if code == 0 else "failed", code)
     if code:
