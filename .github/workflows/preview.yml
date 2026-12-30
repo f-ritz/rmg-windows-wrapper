@@ -1,0 +1,27 @@
+name: Publish 0.2.0 preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preview.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: f-ritz/rmg-windows-wrapper
+    steps:
+      - name: Verify both jobs and publish the tested build
+        run: |
+          set -eu
+          for id in 52709064953 52709064810; do
+            test "$(gh run view "$id" --json headSha --jq .headSha)" = 984441c879a26fc282991506c1605363f87bc9a7
+            while [ "$(gh run view "$id" --json status --jq .status)" != completed ]; do sleep 15; done
+            test "$(gh run view "$id" --json conclusion --jq .conclusion)" = success
+          done
+          gh run download 52709064953 --name RMG-Desktop-Windows-Installer
+          sha256sum RMG-Desktop-Setup-0.2.0.exe > SHA256SUMS.txt
+          gh release create v0.2.0 RMG-Desktop-Setup-0.2.0.exe SHA256SUMS.txt --target 984441c879a26fc282991506c1605363f87bc9a7 --prerelease --title 'RMG Desktop 0.2.0' --notes 'Windows x64 preview. Requires current WSL2. Approve dedicated Ubuntu and Podman setup on first launch. Windows may request elevation and restart. No Docker daemon or Desktop required. Official unchanged RMG image downloaded from Docker Hub. Windows build and GUI smoke test passed. Linux Podman ethane benchmark passed for RMG 4.0.0. Interactive Windows setup remains unverified. Only run trusted inputs.'
