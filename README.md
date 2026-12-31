@@ -14,7 +14,7 @@ RMG Desktop provides a graphical workflow for installing the official RMG-Py eng
 
 The project is an independent frontend for [RMG-Py](https://github.com/ReactionMechanismGenerator/RMG-Py) and [RMG-database](https://github.com/ReactionMechanismGenerator/RMG-database). It downloads official upstream releases and uses their original source code and database.
 
-> **Windows release 1.0.0.** The installer and application now share a multi-resolution icon. The Windows build checks saved ethane results and Cantera reactor behavior. Full Windows setup, seed restart and real Arkane calculations have not been verified end to end on this release.
+> **Windows release 1.0.1.** The application and installer use the RMG website logo. This independent project is not an official upstream distribution. The Windows build checks saved ethane results and Cantera reactor behavior. Full Windows setup, seed restart and real Arkane calculations have not been verified end to end on this release.
 
 ## Features
 
@@ -52,7 +52,7 @@ The Windows installer includes the graphical frontend. A separate Python install
 
 ### Getting started
 
-1. Download [RMG-Desktop-Setup-1.0.0.exe](https://github.com/f-ritz/rmg-windows-wrapper/releases/download/v1.0.0/RMG-Desktop-Setup-1.0.0.exe) and run the installer.
+1. Download [RMG-Desktop-Setup-1.0.1.exe](https://github.com/f-ritz/rmg-windows-wrapper/releases/download/v1.0.1/RMG-Desktop-Setup-1.0.1.exe) and run the installer.
 2. Launch **RMG Desktop**. If WSL is unavailable, use **WSL setup**, approve the Windows prompt and restart if requested.
 3. Approve first-launch setup when prompted. The application installs a managed Ubuntu distribution named `RMG-Desktop-Engine` and prepares the official RMG engine.
 4. Open **Execution & output** to follow the installation log. First-time setup can take substantially longer than subsequent launches.

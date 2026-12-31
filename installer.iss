@@ -1,15 +1,15 @@
 [Setup]
 SetupIconFile=rmg_desktop\rmg.ico
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.0.1.0
 AppId=RMGDesktop.FritzWolfram
 AppName=RMG Desktop
-AppVersion=1.0.0
+AppVersion=1.0.1
 AppPublisher=Fritz Wolfram
 DefaultDirName={localappdata}\Programs\RMG Desktop
 DefaultGroupName=RMG Desktop
 PrivilegesRequired=lowest
 OutputDir=dist
-OutputBaseFilename=RMG-Desktop-Setup-1.0.0
+OutputBaseFilename=RMG-Desktop-Setup-1.0.1
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

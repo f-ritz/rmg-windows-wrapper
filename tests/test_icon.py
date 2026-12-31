@@ -15,4 +15,4 @@ class IconTests(unittest.TestCase):
             self.assertEqual(len(data[offset:offset+n]),n)
             sizes.add(w or 256)
         self.assertEqual(sizes,{16,20,24,32,40,48,64,128,256})
-        self.assertEqual(struct.unpack_from(">II",(root/"mark.png").read_bytes(),16),(40,40))
+        self.assertEqual(struct.unpack_from(">II",(root/"mark.png").read_bytes(),16),(71,40))
