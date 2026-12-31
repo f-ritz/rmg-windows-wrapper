@@ -1,0 +1,39 @@
+name: Update 1.0.1 release notes
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/notes-101.yml']
+permissions:
+  contents: write
+jobs:
+  notes:
+    if: github.event.head_commit.message == 'Update Defender status for RMG Desktop 1.0.1'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update text and verify original release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          gh release view v1.0.1 --json assets,body > before.json
+          jq -e '.assets[] | select(.name=="RMG-Desktop-Setup-1.0.1.exe" and .digest=="sha256:ea86e2e9a73ded45c460b93607d54436cac305df6181fd109994c4754dd64717")' before.json >/dev/null
+          cat > notes.md <<'NOTES'
+          ## RMG Desktop 1.0.1 for Windows x64
+
+          The application header, executable, shortcuts and installer now use the RMG website logo. RMG Desktop is an independent frontend.
+
+          ### Windows security update
+
+          Microsoft Defender reported no detection during the v1.0.1 build scan. The user who reported a detection with v0.4.0 also reported that Defender no longer flagged the v1.0.1 download on the same PC. The installer is unsigned. These results do not establish Microsoft clearance or resolve the cause of the earlier alert.
+
+          ### Validation
+
+          All 48 Windows tests passed. Checks covered the embedded icon, saved ethane results, CHEMKIN conversion, four Cantera reactor modes and an analytical first-order comparison. Live WSL provisioning, real Arkane execution and seed recovery still need end-to-end Windows validation.
+
+          [Build and scan record](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/53024929875)
+          NOTES
+          gh release edit v1.0.1 --notes-file notes.md
+          gh release view v1.0.1 --json assets,body,url > after.json
+          jq -e --slurpfile before before.json --rawfile notes notes.md '(.assets | map([.id,.digest]) | sort)==($before[0].assets | map([.id,.digest]) | sort) and (.body | rtrimstr("\n"))==($notes | rtrimstr("\n"))' after.json
+          jq -r '.url,.body' after.json

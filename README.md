@@ -1,8 +1,7 @@
 # ![RMG icon](rmg_desktop/mark.png) RMG Desktop
 
 **A Windows desktop interface for the Reaction Mechanism Generator (RMG-Py).**
-> [!WARNING]
-> **Defender may flag this as a Trojan.** Microsoft Defender quarantined the v0.4.0 installer as `Trojan:Win32/Wacatac.B!ml` on one Windows system. The cause remains unresolved. This installer is unsigned. If flagged, leave the file quarantined and keep protection enabled. Please report the version and detection name without personal paths.
+> **Windows security update (v1.0.1)** — Microsoft Defender reported no detection during the build scan or on the previously affected Windows PC during download. The installer remains unsigned.
 
 [![Release](https://img.shields.io/github/v/release/f-ritz/rmg-windows-wrapper?include_prereleases&label=release)](https://github.com/f-ritz/rmg-windows-wrapper/releases)
 [![Windows build](https://github.com/f-ritz/rmg-windows-wrapper/actions/workflows/build.yml/badge.svg)](https://github.com/f-ritz/rmg-windows-wrapper/actions/workflows/build.yml)
