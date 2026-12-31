@@ -1,6 +1,6 @@
 # RMG Desktop — User Guide
 
-**Version 0.3.1 · Windows x64 · Development preview**
+**Version 0.3.2 · Windows x64 · Development preview**
 
 [Project overview](../README.md) · [Download](https://github.com/f-ritz/rmg-windows-wrapper/releases) · [Upstream RMG documentation](https://reactionmechanismgenerator.github.io/RMG-Py/)
 
@@ -30,8 +30,8 @@ The installer includes the Windows application. Setup downloads and compiles the
 
 ### Install the desktop application
 
-1. Open the [v0.3.1 release](https://github.com/f-ritz/rmg-windows-wrapper/releases/tag/v0.3.1).
-2. Download and run `RMG-Desktop-Setup-0.3.1.exe`.
+1. Open the [v0.3.2 release](https://github.com/f-ritz/rmg-windows-wrapper/releases/tag/v0.3.2).
+2. Download and run `RMG-Desktop-Setup-0.3.2.exe`.
 3. Follow the installer prompts and launch the application from the Windows Start menu or desktop shortcut, if selected.
 
 A `SHA256SUMS.txt` file is provided alongside the installer for checksum verification.
@@ -172,7 +172,7 @@ The application checks Python syntax before starting a run. That check cannot es
 
 > **Security:** RMG input files are executable Python. Only open and run inputs from sources you trust. Source-engine runs have network access and can access mounted Windows files through WSL.
 
-Imported input files are read into the editor rather than copied together with their original directory. Each run executes from a newly created run folder. External assets referenced by relative paths must be supplied separately and paths adjusted as necessary. The application does not automatically collect or transfer those dependencies.
+Imported input files are read into the editor rather than copied together with their original directory. Each source-engine run executes in an isolated Linux workspace and exports results to a newly created project run folder. External assets referenced by relative paths must be supplied separately and paths adjusted as necessary. The application does not automatically collect or transfer those dependencies.
 
 ## Execution and stopping a run
 
@@ -186,7 +186,7 @@ Running a larger model can place significant demand on RAM, CPU and disk. Increa
 
 ### Start and monitor
 
-Click **Run current input**. RMG Desktop creates a unique run directory, saves the current input and starts RMG. The application displays stdout and stderr in its execution log.
+Click **Run current input**. RMG Desktop creates a unique run directory, saves the current input and starts RMG. Source engines run in a temporary workspace on the native Linux filesystem to support upstream file operations that may fail on Windows-mounted drives. The application displays stdout and stderr in its execution log, then copies results to the Windows run folder after execution. Allow space for both the temporary workspace and exported files.
 
 The calculation is reported as complete when the upstream process exits successfully and the expected `chemkin/chem.inp` file exists. Review the upstream messages and termination criteria to interpret the scientific result.
 
@@ -194,7 +194,7 @@ The calculation is reported as complete when the upstream process exits successf
 
 Click **Stop** while a calculation is active. The application requests termination of the running RMG process and its worker processes. Wait for the job to finish stopping before closing the interface.
 
-A stopped run may contain partial outputs. Treat them as incomplete unless independently verified. RMG Desktop retains the run folder and records the outcome rather than deleting previous results.
+A stopped source-engine run exports the available partial outputs after the process stops. A stopped run may contain partial outputs. Treat them as incomplete unless independently verified. RMG Desktop retains the run folder and records the outcome rather than deleting previous results.
 
 During engine installation the Stop control is unavailable. The application also prevents normal closure while background work is active. Allow installation to finish or report an error before attempting another setup.
 
@@ -213,7 +213,7 @@ Typical files are listed below. Additional outputs depend on the RMG input optio
 | `chemkin/species_dictionary.txt` | Species labels and chemical structures in RMG adjacency-list format, when generated. |
 | `output.html` | Native RMG HTML mechanism report, if enabled and generated. |
 
-Use **Open run folder** to browse the latest run directly in Windows File Explorer. **View mechanism HTML** opens the native report in your default browser if that file exists.
+Use **Open run folder** to browse the latest run directly in Windows File Explorer. The desktop log is available while RMG runs, but mechanism files may not be available until the export stage completes. If the export fails, the execution log identifies the retained Linux workspace. **View mechanism HTML** opens the native report in your default browser if that file exists.
 
 When documenting a calculation, retain the entire run folder. The engine record in `run.json` identifies the RMG and database commits and, for source installations, a SHA-256 hash of the installed package manifest. Inspect the corresponding engine installation to retrieve its package list. These records help reproduce a calculation and diagnose differences between versions.
 
@@ -262,6 +262,8 @@ The frontend version and the upstream RMG engine version are independent.
 | Invalid reactor input | Check units, numeric ranges, unique species labels, mole fraction totals and conversion species selection. |
 | A library or species cannot be loaded | Verify identifiers and structures against the selected RMG database and input syntax. Review RMG's own error messages. |
 | Run ends without a mechanism | Inspect `desktop.log` and `run.json`. The engine must exit successfully and produce the expected CHEMKIN file for completion. |
+| `PermissionError: [Errno 1] Operation not permitted` while saving CHEMKIN files | Upgrade to v0.3.2 or newer. The source engine runs in native Linux storage and copies file contents back to the project folder without preserving Linux filesystem metadata. Keep the installed engine and rerun the input. |
+| Export fails after the calculation | Check the destination folder and free disk space. The log contains the retained Linux workspace path. Recover it through File Explorer under `\\wsl.localhost\RMG-Desktop-Engine` when the distribution is running. |
 | HTML report is unavailable | Check whether `output.html` exists and whether HTML generation is enabled in the input. **Open run folder** may still expose other output files. |
 | Run is very slow or memory-intensive | Consider a smaller test case, suitable tolerance settings or a lower process count. Investigate model convergence and resource usage before attempting a larger calculation. |
 
@@ -286,6 +288,7 @@ Engine installation data and run results are kept separately from the Windows pr
 | `%LOCALAPPDATA%\Programs\RMG Desktop` | Default frontend installation directory. |
 | `%LOCALAPPDATA%\RMG Desktop` | Managed WSL ownership marker and engine registry. |
 | `/home/rmgdesktop/.local/share/rmg-desktop/` inside `RMG-Desktop-Engine` | Source engine builds, databases, Micromamba environments and package manifests. |
+| `/home/rmgdesktop/.local/share/rmg-desktop/runs/` inside WSL | Temporary source-engine workspaces. Successfully exported workspaces are removed; workspaces with export failures are retained. |
 | `%USERPROFILE%\Documents\RMG Projects` or chosen project folder | User calculation inputs, outputs and metadata. |
 
 Uninstalling the Windows frontend using Windows' application settings leaves the engine and project data in place. Reinstalling the frontend can reuse registered installations.
@@ -296,6 +299,6 @@ Removing a WSL distribution would delete its installed Linux engines, environmen
 
 RMG Desktop v0.3.1 has passed its unit tests, the Windows packaging and GUI construction tests, and the [Linux RMG 4.0.0 acceptance benchmark](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52882021948). The benchmark compares the official minimal ethane example with the identical case generated by the graphical builder. The parsed inputs, normalized final CHEMKIN output and normalized species dictionaries are compared.
 
-Interactive first-launch provisioning on Windows is still undergoing verification. Other RMG versions, optional runtimes and chemical systems have not been established as equivalent by this one benchmark.
+The v0.3.2 Windows build and regression tests have passed. Its [updated acceptance benchmark](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52891478125) is in progress. Interactive Windows execution and result export remain under verification. Other RMG versions, optional runtimes and chemical systems have not been established as equivalent by this one benchmark.
 
 For research, document the actual engine and database provenance, review the generated model and perform the relevant convergence and experimental comparisons. Cite the [upstream RMG publications](https://github.com/ReactionMechanismGenerator/RMG-Py#how-to-cite) in scientific work using RMG. Refer to the upstream manuals for the physical meaning, applicability and limitations of each modeling option.

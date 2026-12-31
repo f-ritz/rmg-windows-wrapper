@@ -1,0 +1,28 @@
+name: Publish 0.3.2 Windows hotfix
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preview-032.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: f-ritz/rmg-windows-wrapper
+      TARGET: e18ab510bd5845f671f6ccecfca049f207ace0b8
+    steps:
+      - name: Publish tested Windows build
+        run: |
+          set -eu
+          id=52891478099
+          test "$(gh run view "$id" --json headSha --jq .headSha)" = "$TARGET"
+          test "$(gh run view "$id" --json conclusion --jq .conclusion)" = success
+          gh run download "$id" -n RMG-Desktop-Windows-Installer
+          sha256sum RMG-Desktop-Setup-0.3.2.exe > SHA256SUMS.txt
+          gh release create v0.3.2 RMG-Desktop-Setup-0.3.2.exe SHA256SUMS.txt --target "$TARGET" --prerelease --title 'RMG Desktop 0.3.2' --notes 'Windows x64 development preview. Fixes the CHEMKIN save error caused by metadata operations on Windows-mounted storage. Source runs use an isolated native Linux workspace and export file contents to the chosen project folder. Existing RMG installations are retained. Install over 0.3.1, then rerun the input. No engine reinstall required.
+
+          Windows packaging and regression tests passed. The previous RMG 4.0.0 ethane benchmark passed in 0.3.1; the updated acceptance run is available at https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52891478125. Interactive Windows result export is awaiting confirmation.'
+          gh release view v0.3.2 --json url,assets --jq '.url, .assets[].name'
