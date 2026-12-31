@@ -184,6 +184,9 @@ class ResultsView(ttk.Frame):
         self._build_species()
         self._build_reactions()
         self._build_profiles()
+        from .analysis import Analysis
+        self.analysis = Analysis(self.tabs)
+        self.tabs.add(self.analysis, text="Analysis")
         self._build_files()
         self.after(100, self.poll)
 
@@ -310,6 +313,7 @@ class ResultsView(ttk.Frame):
         else:
             self.file_box.set("")
         self.show_file()
+        self.analysis.reset(data)
 
     def show_species(self, index):
         # PagedTable invokes this during construction, before details exist.

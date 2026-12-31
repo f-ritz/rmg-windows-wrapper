@@ -27,6 +27,22 @@ def smoke(folder, expected=None):
         view.pack(fill="both", expand=True)
         view.show(data)
         root.update_idletasks()
+        analysis = view.analysis
+        view.tabs.select(analysis)
+        root.update_idletasks()
+        assert analysis.points, analysis.note.cget("text")
+        analysis.series.current(1)
+        analysis.plot()
+        assert analysis.points
+        if expected:
+            analysis.mode.current(2)
+            analysis.sources()
+            assert len(analysis.points) == 201, analysis.note.cget("text")
+        analysis.mode.current(3)
+        analysis.sources()
+        analysis.source.set("ethane(1)" if expected else "A(1)")
+        analysis.select()
+        assert analysis.rows
         counts = (len(data.mechanism.species), len(data.mechanism.reactions))
         assert counts == (expected or (3, 2)), counts
         assert view.values["Core species"].cget("text") == str(counts[0])
