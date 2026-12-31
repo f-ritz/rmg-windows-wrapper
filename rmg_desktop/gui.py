@@ -13,7 +13,9 @@ from . import backend
 from .model import GasCase, Species
 from .results_view import ResultsView
 
-class App(tk.Tk):
+from .studies import StudyControls, advanced
+
+class App(StudyControls, tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("RMG Desktop · " + __version__)
@@ -112,6 +114,7 @@ class App(tk.Tk):
         self.log.configure(yscrollcommand=scroll.set)
         self.log.pack(fill="both",expand=True)
         ttk.Label(self, text="Run trusted inputs only • Source engines can access Windows files and the network", padding=(14,4)).pack(anchor="w")
+        self.add_studies(tabs)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(100, self.poll)
         self.after(250, lambda:self.check(True))
@@ -245,7 +248,7 @@ class App(tk.Tk):
                 if reactive.lower() not in ("true","false"): raise ValueError("Reactive must be true or false.")
                 rows.append(Species(label,smiles,float(amount),reactive.lower()=="true"))
             libs=lambda s:tuple(x.strip() for x in s.split(",") if x.strip())
-            case=GasCase(float(values[0]),float(values[1]),float(values[2]),values[3],float(values[4] or "0"),float(values[5]),tuple(rows),libs(values[6]),libs(values[7]),libs(values[8]))
+            case=GasCase(float(values[0]),float(values[1]),float(values[2]),values[3],float(values[4] or "0"),float(values[5]),tuple(rows),libs(values[6]),libs(values[7]),libs(values[8]), **advanced(self.settings().values(), self.filtering.get()))
             if messagebox.askyesno("Generate input","Replace the current input editor contents?"):
                 self.replace_source(case.render())
         except Exception as e: messagebox.showerror("Invalid reactor input",str(e))
