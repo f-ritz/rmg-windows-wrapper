@@ -1,0 +1,84 @@
+name: Published installer security audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-security-audit.yml']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag
+        required: true
+        default: 'v0.4.0'
+      expected_sha256:
+        description: SHA-256 from the original build artifact (not the release)
+        required: true
+        default: '359d62c742dee5df226f5df1c245c386c73fa6f2e3fabb08916449fceb714675'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || 'v0.4.0' }}
+      EXPECTED: ${{ inputs.expected_sha256 || '359d62c742dee5df226f5df1c245c386c73fa6f2e3fabb08916449fceb714675' }}
+    steps:
+      - name: Verify published artifact and signature without executing it
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or $env:EXPECTED -notmatch '^[a-fA-F0-9]{64}$') {
+            throw 'Invalid release tag or expected digest.'
+          }
+          $name = "RMG-Desktop-Setup-$($env:TAG.Substring(1)).exe"
+          $dir = Join-Path $env:RUNNER_TEMP 'rmg-release-audit'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          gh release view $env:TAG --json url,assets --jq '.url, (.assets[] | {name,size,digest})'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not query release metadata.' }
+          gh release download $env:TAG --pattern $name --pattern 'SHA256SUMS.txt' --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw 'Could not obtain the published files.' }
+          $file = Join-Path $dir $name
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+          Write-Host "Published SHA-256: $hash"
+          $sum = Get-Content (Join-Path $dir 'SHA256SUMS.txt') | Where-Object { $_ -match "\s+\*?$([regex]::Escape($name))$" } | Select-Object -First 1
+          if (!$sum -or ($sum -split '\s+')[0] -ne $hash -or $hash -ne $env:EXPECTED) {
+            throw 'Installer does not match both the published checksum and original build artifact.'
+          }
+          Write-Host 'Published installer matches the original build artifact and release checksum.'
+          Get-AuthenticodeSignature $file | Select-Object Status,StatusMessage,SignerCertificate | Format-List
+          "AUDIT_FILE=$file" >> $env:GITHUB_ENV
+
+      - name: Scan the published installer using Microsoft Defender
+        shell: pwsh
+        run: |
+          if (!(Get-Command Get-MpComputerStatus -ErrorAction SilentlyContinue)) {
+            throw 'Microsoft Defender is not available on this runner; scan not performed.'
+          }
+          $status = Get-MpComputerStatus
+          $status | Select-Object AntivirusEnabled,AMServiceEnabled,RealTimeProtectionEnabled,AntivirusSignatureVersion,AntivirusSignatureLastUpdated | Format-List
+          if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) {
+            throw 'Microsoft Defender is not active on this runner; scan not performed.'
+          }
+          Update-MpSignature
+          Get-MpComputerStatus | Select-Object AntivirusSignatureVersion,AntivirusSignatureLastUpdated | Format-List
+          $started = Get-Date
+          Start-MpScan -ScanType CustomScan -ScanPath $env:AUDIT_FILE
+          $hits = @(Get-MpThreatDetection | Where-Object {
+            $_.InitialDetectionTime -ge $started.AddMinutes(-1) -or ($_.Resources -join ' ') -like "*$([IO.Path]::GetFileName($env:AUDIT_FILE))*"
+          })
+          if ($hits.Count -gt 0) {
+            $hits | Format-List ThreatID,InitialDetectionTime,Resources,ActionSuccess
+            Get-MpThreat | Format-List ThreatID,ThreatName,IsActive,DidThreatExecute
+            throw 'Defender reported a detection; investigation required.'
+          }
+          if (!(Test-Path -LiteralPath $env:AUDIT_FILE)) { throw 'Installer unavailable after scan.' }
+          Write-Host 'No matching detection reported by Defender on this runner; this is not a guarantee of safety or Microsoft clearance.'
+      - name: Collect Defender detection details
+        if: failure()
+        shell: pwsh
+        run: |
+          if (Get-Command Get-MpThreatDetection -ErrorAction SilentlyContinue) {
+            Get-MpThreatDetection | Select-Object ThreatID,InitialDetectionTime,Resources,ActionSuccess | Format-List
+            Get-MpThreat | Select-Object ThreatID,ThreatName,IsActive | Format-List
+          }
