@@ -19,7 +19,15 @@ from .jobs import Jobs
 
 class App(Jobs, StudyControls, tk.Tk):
     def __init__(self):
+        if os.name == "nt":
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("RMGDesktop.FritzWolfram")
         super().__init__()
+        self.mark = tk.PhotoImage(file=str(Path(__file__).with_name("mark.png")))
+        if os.name == "nt":
+            self.iconbitmap(default=str(Path(__file__).with_name("rmg.ico")))
+        else:
+            self.iconphoto(True,self.mark)
         self.title("RMG Desktop · " + __version__)
         self.geometry("1080x760")
         self.minsize(880, 620)
@@ -40,11 +48,16 @@ class App(Jobs, StudyControls, tk.Tk):
         self.style.configure("TButton", font=("Segoe UI", 10), padding=(12, 7))
         self.style.configure("Accent.TButton", background="#125b92", foreground="white")
         self.style.map("Accent.TButton", background=[("active", "#1d73aa"), ("disabled", "#8697a5")])
-        self.style.configure("TNotebook.Tab", padding=(18, 9), font=("Segoe UI", 10))
+        self.style.configure("TNotebook.Tab", padding=(10, 8), font=("Segoe UI", 10))
+        self.style.map("TNotebook.Tab", background=[("selected","#125b92"),("active","#d4e7f5")],
+                       foreground=[("selected","white")])
+        self.style.configure("Treeview",rowheight=26,background="white",fieldbackground="white")
+        self.style.configure("Treeview.Heading",font=("Segoe UI",10,"bold"))
         header = tk.Frame(self, bg="#16334b", padx=20, pady=15)
         header.pack(fill="x")
+        tk.Label(header,image=self.mark,bg="#16334b").pack(side="left",padx=(0,12))
         tk.Label(header, text="RMG Desktop", bg="#16334b", fg="white", font=("Segoe UI", 21, "bold")).pack(side="left")
-        tk.Label(header, text="Independent Windows frontend", bg="#16334b", fg="#c8dbe9", font=("Segoe UI", 10)).pack(side="right")
+        tk.Label(header, text="Version "+__version__, bg="#16334b", fg="#c8dbe9", font=("Segoe UI", 10)).pack(side="right")
         top = ttk.Frame(self, padding=12)
         top.pack(fill="x")
         ttk.Label(top, text="Engine").pack(side="left")
@@ -80,6 +93,7 @@ class App(Jobs, StudyControls, tk.Tk):
         self.species.grid(row=10, column=0, columnspan=2, sticky="nsew")
         self.species.insert("1.0","ethane, CC, 1.0, true")
         self.builder.columnconfigure(1, weight=1)
+        self.builder.rowconfigure(10, weight=1)
         ttk.Button(self.builder, text="Generate input →", style="Accent.TButton", command=self.generate).grid(row=11,column=1,sticky="e",pady=10)
         buttons = ttk.Frame(self.editor)
         buttons.pack(fill="x", pady=(0,8))

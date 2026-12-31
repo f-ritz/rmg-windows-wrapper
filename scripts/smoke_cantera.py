@@ -35,3 +35,21 @@ with tempfile.TemporaryDirectory() as tmp:
                 if not energy:
                     assert math.isclose(T,900)
     print("Cantera conversion and four reactor configurations passed")
+
+    # Two ideal-gas isomers with identical thermochemistry and A -> B at 2/s.
+    species = []
+    for label in ("A","B"):
+        item = ct.Species(label,{"H":1})
+        item.thermo = ct.ConstantCp(200,4000,ct.one_atm,[298.15,0,0,21000])
+        species.append(item)
+    rxn = ct.Reaction(equation="A => B", rate=ct.ArrheniusRate(2.0,0,0))
+    reference = ct.Solution(thermo="ideal-gas",kinetics="gas",species=species,reactions=[rxn])
+    reference.name = "reference"
+    reference.write_yaml(str(root/"model.yaml"))
+    run(dict(mode=0,**settings(["800","1","A:1","2","40"],False,False)))
+    with (root/"profile.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows)==41
+    error = max(abs(float(row["X A"])-math.exp(-2*float(row["Time (s)"]))) for row in rows)
+    print("Maximum analytic mole fraction error",error)
+    assert error < 1e-6
