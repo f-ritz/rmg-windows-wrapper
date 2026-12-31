@@ -50,3 +50,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: gh release create "$TAG" ./*.exe --repo "${{ github.repository }}" --prerelease --generate-notes
+  preview-031:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Repair WSL account provisioning and release 0.3.1'
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RMG-Desktop-Windows-Installer
+      - name: Publish Windows setup hotfix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum RMG-Desktop-Setup-0.3.1.exe > SHA256SUMS.txt
+          gh release create v0.3.1 RMG-Desktop-Setup-0.3.1.exe SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'RMG Desktop 0.3.1' --notes 'Windows x64 preview. Close 0.3.0 and install over it to resume managed Ubuntu setup. Repairs missing useradd lookup and checks the account home. Windows packaging, GUI smoke and simulated setup recovery tested. Interactive WSL setup remains unverified. The unchanged 4.0.0 source build passed the minimal ethane comparison in 0.3.0. Only run trusted inputs.'
+          gh release view v0.3.1 --json url,assets --jq '.url, .assets[].name'

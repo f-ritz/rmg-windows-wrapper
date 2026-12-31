@@ -1,4 +1,4 @@
-# RMG Desktop 0.3.0
+# RMG Desktop 0.3.1
 
 Independent Windows x64 development preview. Interactive Windows setup remains unverified. Results from earlier container builds do not validate this backend.
 

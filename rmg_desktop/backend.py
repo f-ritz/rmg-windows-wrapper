@@ -1,5 +1,6 @@
 """Run official RMG releases without changing upstream code or database files."""
 import ast
+import time
 import hashlib
 import json
 import os
@@ -83,23 +84,51 @@ def provision(emit):
             raise RuntimeError("Restart Windows to finish WSL setup, then retry.")
         (home / "managed-wsl").write_text(DISTRO)
     owned()
-    if "wsl2" not in capture(guest("uname","-r")).lower():
-        capture(["wsl.exe","--set-version",DISTRO,"2"], 1800)
-    if capture(guest("uname","-m")) != "x86_64":
+    emit("Checking Ubuntu startup…\n")
+    for attempt in range(6):
+        try:
+            kernel = capture(guest("/usr/bin/uname", "-r"), timeout=15)
+            break
+        except (RuntimeError, subprocess.TimeoutExpired) as exc:
+            if attempt == 5:
+                raise RuntimeError(f"Ubuntu did not start. Reopen RMG Desktop to retry. {exc}") from exc
+            time.sleep(2)
+    if "wsl2" not in kernel.lower():
+        capture(["wsl.exe", "--set-version", DISTRO, "2"], 1800)
+    if capture(guest("/usr/bin/uname", "-m")) != "x86_64":
         raise RuntimeError("This preview requires x64 Windows.")
+    emit("Checking Ubuntu packages and the RMG account…\n")
+    if stream(guest("/bin/bash", "-ec", SETUP), emit):
+        raise RuntimeError("Ubuntu setup failed. See the Execution log, then reopen to retry.")
     try:
-        capture(guest("id", "rmgdesktop"))
-    except RuntimeError:
-        capture(guest("useradd", "-m", "-s", "/bin/bash", "rmgdesktop"))
-    packages = ["build-essential", "git", "curl", "bzip2", "libxrender1", "ca-certificates", "python3"]
-    try:
-        status = capture(guest("dpkg-query", "-W", "-f=${Status}\\n", *packages))
-    except RuntimeError:
-        status = ""
-    if status.count("install ok installed") != len(packages):
-        for args in (["apt-get", "update"], ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", *packages]):
-            if stream(guest(*args), emit):
-                raise RuntimeError("Ubuntu package setup failed. Check the log and retry.")
+        capture(shell('test "$(id -u)" != 0 && test -d "$HOME" && test -w "$HOME"'))
+    except RuntimeError as exc:
+        raise RuntimeError(f"Cannot access the RMG account home directory. {exc}") from exc
+
+
+SETUP = r"""
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export DEBIAN_FRONTEND=noninteractive
+packages=(passwd build-essential git curl bzip2 libxrender1 ca-certificates python3)
+for package in "${packages[@]}"; do
+    if [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null) != "install ok installed" ]]; then
+        echo "Installing Ubuntu dependencies"
+        apt-get update
+        apt-get install -y "${packages[@]}"
+        break
+    fi
+done
+if ! /usr/bin/id -u rmgdesktop >/dev/null 2>&1; then
+    if [[ ! -x /usr/sbin/useradd ]]; then
+        echo "Restoring Ubuntu account tools"
+        apt-get update
+        apt-get install -y --reinstall passwd
+    fi
+    echo "Creating the RMG account"
+    /usr/sbin/useradd -m -s /bin/bash rmgdesktop
+fi
+/usr/bin/id rmgdesktop
+"""
 
 
 def owned():
@@ -158,7 +187,7 @@ def save_engine(engine):
 
 def shell(script, *args):
     owned()
-    cmd = ["bash", "-c", script, "rmg-desktop", *args]
+    cmd = ["/bin/bash", "-c", script, "rmg-desktop", *args]
     if WINDOWS:
         return ["wsl.exe", "-d", DISTRO, "-u", "rmgdesktop", "--cd", "/", "--exec", *cmd]
     return cmd
