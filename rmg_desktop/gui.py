@@ -116,6 +116,9 @@ class App(Jobs, StudyControls, tk.Tk):
         from .database import Database
         self.database = Database(tabs,self.selected)
         tabs.add(self.database,text="Database")
+        from .tools_view import ToolsView
+        self.tools_view = ToolsView(tabs,self)
+        tabs.add(self.tools_view,text="Tools")
         self.continuation = None
         self.log = tk.Text(self.execution, bg="#142637", fg="#d6e7f4", font=("Consolas",10), wrap="word", state="disabled")
         scroll = ttk.Scrollbar(self.execution, orient="vertical", command=self.log.yview)
@@ -185,6 +188,8 @@ class App(Jobs, StudyControls, tk.Tk):
                 self.status.set("Action needs attention")
                 self.event("log", "\nERROR: "+data+"\n")
                 messagebox.showerror("RMG Desktop",data)
+            elif kind == "tool_result":
+                self.tools_view.finished(*data)
             elif kind == "metrics":
                 self.metrics.set(data.strip())
             elif kind == "job_finished":

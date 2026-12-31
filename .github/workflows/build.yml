@@ -23,7 +23,7 @@ jobs:
       - name: Smoke-test saved results viewer
         run: python scripts/smoke_results.py
       - name: Verify viewer against the official ethane output
-        if: github.event_name == 'push' && github.event.head_commit.message == 'Publish RMG Desktop 0.8.0 preview'
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Publish RMG Desktop 0.9.0 preview'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
@@ -35,6 +35,14 @@ jobs:
           if (!$folder) { throw "Official benchmark run folder is missing" }
           python scripts/smoke_results.py --run-folder "$($folder.FullName)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check Cantera conversion and reactor modes
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP/ct"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP/ct/Scripts/python.exe" -m pip install cantera==3.2.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP/ct/Scripts/python.exe" scripts/smoke_cantera.py
       - name: Package GUI
         run: |
           python -m pip install pyinstaller==6.11.1
@@ -71,7 +79,7 @@ jobs:
           path: dist/RMG-Desktop-Setup-*.exe
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish RMG Desktop 0.8.0 preview')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish RMG Desktop 0.9.0 preview')
     needs: test-and-build
     runs-on: ubuntu-latest
     permissions:
@@ -91,11 +99,11 @@ jobs:
         run: |
           set -eu
           tag="$GITHUB_REF_NAME"
-          if [ "$GITHUB_REF" = refs/heads/main ]; then tag=v0.8.0; fi
+          if [ "$GITHUB_REF" = refs/heads/main ]; then tag=v0.9.0; fi
           cp docs/installer-warning.md notes.md
           echo >> notes.md
-          if [ "$tag" = v0.8.0 ]; then
-            echo 'Read-only database explorer for installed source engines. Browse thermochemistry, kinetics libraries, species dictionaries and reaction families. Tested with upstream record excerpts, simulated database files and Windows GUI tests. Live Windows WSL browsing remains unverified.' >> notes.md
+          if [ "$tag" = v0.9.0 ]; then
+            echo 'Tools tab for standalone Cantera ideal-gas reactors, CHEMKIN conversion and trusted Arkane projects. Tested with Cantera 3.2 in CI. Arkane staging and arguments tested with a stub. Full WSL and Arkane execution unverified.' >> notes.md
           fi
           echo >> notes.md
           echo "Windows development preview. Unit and GUI smoke tests passed. The CI on-demand scan reported no matching detection. This does not guarantee safety or Microsoft clearance. [Build record]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." >> notes.md
