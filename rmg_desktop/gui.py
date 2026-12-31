@@ -11,6 +11,7 @@ import webbrowser
 from . import __version__
 from . import backend
 from .model import GasCase, Species
+from .results_view import ResultsView
 
 class App(tk.Tk):
     def __init__(self):
@@ -57,6 +58,8 @@ class App(tk.Tk):
         tabs.add(self.builder, text="Gas reactor")
         tabs.add(self.editor, text="Input file")
         tabs.add(self.execution, text="Execution & output")
+        self.results = ResultsView(tabs, lambda: self.root_dir.get())
+        tabs.add(self.results, text="Results")
         self.tabs = tabs
         self.fields = {}
         fields = [("Temperature (K)", "1350"), ("Pressure (bar)", "1.0"), ("Termination time (s)", "1000000"),
@@ -101,7 +104,8 @@ class App(tk.Tk):
         self.stop_button = ttk.Button(bar2, text="Stop", command=self.cancel, state="disabled")
         self.stop_button.pack(side="left", padx=6)
         ttk.Button(bar2, text="Open run folder", command=lambda:self.open_result(False)).pack(side="left")
-        ttk.Button(bar2, text="View mechanism HTML", command=lambda:self.open_result(True)).pack(side="left", padx=6)
+        ttk.Button(bar2, text="View results", command=self.view_results).pack(side="left", padx=6)
+        ttk.Button(bar2, text="Official HTML", command=lambda:self.open_result(True)).pack(side="left")
         self.log = tk.Text(self.execution, bg="#142637", fg="#d6e7f4", font=("Consolas",10), wrap="word", state="disabled")
         scroll = ttk.Scrollbar(self.execution, orient="vertical", command=self.log.yview)
         scroll.pack(side="right",fill="y")
@@ -181,6 +185,9 @@ class App(tk.Tk):
                 labels=self.refresh()
                 if labels: self.engine_var.set(labels[-1])
                 self.status.set("RMG "+data+" ready")
+            elif kind == "results":
+                self.results.load(data)
+                self.tabs.select(self.results)
             elif kind == "folder":
                 self.folder=Path(data)
         self.after(100,self.poll)
@@ -280,6 +287,7 @@ class App(tk.Tk):
         def action():
             backend.run(engine,folder,name,cpus,lambda s:self.event("log",s))
             self.event("status","Run completed")
+            self.event("results",folder)
         self.work(action)
 
     def cancel(self):
@@ -289,6 +297,13 @@ class App(tk.Tk):
                 try: backend.stop(name, self.running_engine); self.event("status","Stopping…")
                 except Exception as e: self.event("log",f"Stop request: {e}\n")
             threading.Thread(target=stop,daemon=True).start()
+
+    def view_results(self):
+        self.tabs.select(self.results)
+        if self.folder:
+            self.results.load(self.folder)
+        else:
+            self.results.open_latest()
 
     def open_result(self,html):
         if not self.folder: messagebox.showinfo("Output","Run a project first."); return

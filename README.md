@@ -12,7 +12,7 @@ RMG Desktop provides a graphical workflow for installing the official RMG-Py eng
 
 The project is an independent frontend for [RMG-Py](https://github.com/ReactionMechanismGenerator/RMG-Py) and [RMG-database](https://github.com/ReactionMechanismGenerator/RMG-database). It downloads official upstream releases and uses their original source code and database.
 
-> **Development preview — v0.3.2.** Windows packaging, automated regression tests and the updated Linux acceptance benchmark have passed. Interactive Windows result export is awaiting confirmation.
+> **Development preview — v0.4.0.** The Windows execution workflow has been exercised successfully in v0.3.2. The new read-only Results viewer is tested against saved RMG output; it does not change the validated mechanism-generation backend.
 
 ## Features
 
@@ -21,7 +21,8 @@ The project is an independent frontend for [RMG-Py](https://github.com/ReactionM
 - **Gas reactor builder.** Configure temperature, pressure, composition, termination criteria and library selections using form fields.
 - **Input editor.** Open, edit and save existing RMG Python input files or load the official ethane example.
 - **Execution control.** Choose a project folder and process count, monitor live output and stop an active calculation. Source engines run in native Linux storage and export the results to Windows.
-- **Results and reproducibility.** Retain each run's input, log, CHEMKIN outputs and engine provenance in an individual run directory.
+- **Results viewer.** Browse core species, molecular images, adjacency lists, NASA thermochemistry, annotated reaction records, saved upstream simulation plots and raw output files directly in the application. Reopen older runs without executing RMG again.
+- **Reproducibility.** Retain each run's input, log, CHEMKIN outputs and engine provenance in an individual run directory.
 
 New source installations require **no Docker or Podman**.
 
@@ -41,7 +42,7 @@ The Windows installer includes the graphical frontend. A separate Python install
 
 ### Getting started
 
-1. Download [RMG-Desktop-Setup-0.3.2.exe](https://github.com/f-ritz/rmg-windows-wrapper/releases/download/v0.3.2/RMG-Desktop-Setup-0.3.2.exe) and run the installer.
+1. Download [RMG-Desktop-Setup-0.4.0.exe](https://github.com/f-ritz/rmg-windows-wrapper/releases/download/v0.4.0/RMG-Desktop-Setup-0.4.0.exe) and run the installer.
 2. Launch **RMG Desktop**. If WSL is unavailable, use **WSL setup**, approve the Windows prompt and restart if requested.
 3. Approve first-launch setup when prompted. The application installs a managed Ubuntu distribution named `RMG-Desktop-Engine` and prepares the official RMG engine.
 4. Open **Execution & output** to follow the installation log. First-time setup can take substantially longer than subsequent launches.
@@ -55,7 +56,7 @@ For detailed setup, upgrade and recovery instructions, see the [user guide](docs
 2. Open **Input file** and click **Load official ethane example**. Confirm that it may replace the current editor contents.
 3. Open **Execution & output**, choose a project folder and set **Processes** to `1`.
 4. Click **Run current input**.
-5. When the calculation finishes, select **Open run folder** or **View mechanism HTML** (if the report was generated).
+5. When the calculation finishes, the **Results** tab opens automatically. Inspect species, reactions and simulation profiles, or use **Official HTML report** for the native browser report.
 
 The example is retrieved directly from the installed upstream release. The graphical gas reactor form also starts with the corresponding ethane case.
 
@@ -68,6 +69,7 @@ The example is retrieved directly from the installed upstream release. The graph
 | First launch, updates and WSL setup | [Installation and setup](docs/user-guide.md#installation-and-first-launch) |
 | Guided example | [Your first calculation](docs/user-guide.md#your-first-calculation) |
 | Reactor inputs and custom cases | [Gas reactor builder](docs/user-guide.md#gas-reactor-builder) and [Input file editor](docs/user-guide.md#input-file-editor) |
+| In-app mechanism browser | [Viewing results](docs/user-guide.md#viewing-results-in-rmg-desktop) |
 | Output formats and provenance | [Run files and results](docs/user-guide.md#run-files-and-results) |
 | Error recovery | [Troubleshooting](docs/user-guide.md#troubleshooting) |
 | Advanced RMG input syntax and chemistry | [Official RMG user's guide](https://reactionmechanismgenerator.github.io/RMG-Py/users/rmg/) |
@@ -82,15 +84,16 @@ RMG 4.0.0 uses a bundled [Linux dependency manifest](rmg_desktop/linux-64-4.0.0.
 
 ## Verification
 
-| Validation | v0.3.2 status |
+| Validation | Status |
 | --- | --- |
 | Unit and simulated setup recovery tests | Passed |
 | Windows installer build and GUI smoke test | [Passed](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52891478099) |
 | RMG 4.0.0 source installation on Linux | [Passed](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52891478125) |
 | Official minimal ethane input and mechanism comparison | [Passed](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52891478125) |
-| Interactive Windows setup and execution | RMG 4.0.0 installed and started on Windows; v0.3.2 result export awaiting confirmation |
+| Interactive Windows setup and execution | Successful v0.3.2 ethane run reported on Windows |
+| Viewer | Read-only parser verified against the exported v0.3.2 benchmark (26 core species, 66 reaction records) |
 
-The acceptance benchmark independently runs the upstream minimal ethane example and the input generated by RMG Desktop. It compares their parsed Python input structure, normalized CHEMKIN mechanism and species dictionary. This is a validation of the documented example using RMG 4.0.0. Other reaction systems, reactor configurations and future engine releases require their own validation.
+The v0.3.2 acceptance benchmark independently runs the upstream minimal ethane example and the input generated by RMG Desktop. It compares their parsed Python input structure, normalized CHEMKIN mechanism and species dictionary. This is a validation of the documented example using RMG 4.0.0. Other reaction systems, reactor configurations and future engine releases require their own validation.
 
 Optional Julia/ReactionMechanismSimulator (RMS) setup is outside the current preview.
 
@@ -117,6 +120,8 @@ The benchmark records both runs and their comparison under `benchmark-results/`.
 | `rmg_desktop/backend.py` | WSL provisioning, engine discovery, run management and provenance |
 | `rmg_desktop/source.py` | Upstream source installation and execution scripts |
 | `rmg_desktop/model.py` | Gas reactor input generation |
+| `rmg_desktop/results.py` | Read-only output parsing and profile discovery |
+| `rmg_desktop/results_view.py` | In-app result browser |
 | `tests/` | Unit and setup recovery tests |
 | `scripts/benchmark.py` | Upstream example acceptance benchmark |
 | `installer.iss` | Windows installer configuration |

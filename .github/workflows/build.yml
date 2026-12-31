@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   test-and-build:
     runs-on: windows-latest
@@ -19,6 +20,21 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Smoke-test desktop window
         run: python -c "from rmg_desktop.gui import App; a=App(); a.withdraw(); a.update_idletasks(); a.destroy()"
+      - name: Smoke-test saved results viewer
+        run: python scripts/smoke_results.py
+      - name: Verify viewer against the official ethane output
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Add native saved-results browser and release 0.4.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP "rmg-acceptance"
+          gh run download 52891478125 --repo "${{ github.repository }}" --name acceptance-results --dir "$target"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $folder = Get-ChildItem "$target" -Directory -Filter "wrapper-*" | Select-Object -First 1
+          if (!$folder) { throw "Official benchmark run folder is missing" }
+          python scripts/smoke_results.py --run-folder "$($folder.FullName)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package GUI
         run: |
           python -m pip install pyinstaller==6.11.1
@@ -68,3 +84,22 @@ jobs:
           sha256sum RMG-Desktop-Setup-0.3.1.exe > SHA256SUMS.txt
           gh release create v0.3.1 RMG-Desktop-Setup-0.3.1.exe SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'RMG Desktop 0.3.1' --notes 'Windows x64 preview. Close 0.3.0 and install over it to resume managed Ubuntu setup. Repairs missing useradd lookup and checks the account home. Windows packaging, GUI smoke and simulated setup recovery tested. Interactive WSL setup remains unverified. The unchanged 4.0.0 source build passed the minimal ethane comparison in 0.3.0. Only run trusted inputs.'
           gh release view v0.3.1 --json url,assets --jq '.url, .assets[].name'
+
+  preview-040:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Add native saved-results browser and release 0.4.0'
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RMG-Desktop-Windows-Installer
+      - name: Publish Windows preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum RMG-Desktop-Setup-0.4.0.exe > SHA256SUMS.txt
+          gh release create v0.4.0 RMG-Desktop-Setup-0.4.0.exe SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'RMG Desktop 0.4.0 — Native results viewer' --notes 'New Results tab opens after a completed calculation. Browse saved runs, molecular images, adjacency lists, thermochemistry, searchable annotated reaction records, RMG simulation plots and output files. Existing engines and v0.3.2 run folders remain compatible. No RMG engine changes or reinstallation. Windows packaging, automated tests and GUI checks with the actual RMG 4.0.0 ethane output passed (26 core species, 66 reactions). Scientific mechanism generation remains the validated v0.3.2 backend; the viewer reads original files and does not calculate new rates. Development preview.'
+          gh release view v0.4.0 --json url,assets --jq '.url, .assets[].name'

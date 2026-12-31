@@ -1,6 +1,6 @@
 # RMG Desktop — User Guide
 
-**Version 0.3.2 · Windows x64 · Development preview**
+**Version 0.4.0 · Windows x64 · Development preview**
 
 [Project overview](../README.md) · [Download](https://github.com/f-ritz/rmg-windows-wrapper/releases) · [Upstream RMG documentation](https://reactionmechanismgenerator.github.io/RMG-Py/)
 
@@ -14,7 +14,7 @@ RMG Desktop manages the installation and execution of the official Reaction Mech
 4. [Gas reactor builder](#gas-reactor-builder)
 5. [Input file editor](#input-file-editor)
 6. [Execution and stopping a run](#execution-and-stopping-a-run)
-7. [Run files and results](#run-files-and-results)
+7. [Run files and results](#run-files-and-results) and [viewing results](#viewing-results-in-rmg-desktop)
 8. [Engine management and updates](#engine-management-and-updates)
 9. [Troubleshooting](#troubleshooting)
 10. [Data storage and removal](#data-storage-and-removal)
@@ -30,8 +30,8 @@ The installer includes the Windows application. Setup downloads and compiles the
 
 ### Install the desktop application
 
-1. Open the [v0.3.2 release](https://github.com/f-ritz/rmg-windows-wrapper/releases/tag/v0.3.2).
-2. Download and run `RMG-Desktop-Setup-0.3.2.exe`.
+1. Open the [v0.4.0 release](https://github.com/f-ritz/rmg-windows-wrapper/releases/tag/v0.4.0).
+2. Download and run `RMG-Desktop-Setup-0.4.0.exe`.
 3. Follow the installer prompts and launch the application from the Windows Start menu or desktop shortcut, if selected.
 
 A `SHA256SUMS.txt` file is provided alongside the installer for checksum verification.
@@ -65,13 +65,14 @@ Once RMG has been verified, its version appears in the **Engine** selector and t
 
 ## Application interface
 
-The top toolbar controls engine installation, engine selection and WSL setup. The application has three main tabs:
+The top toolbar controls engine installation, engine selection and WSL setup. The application has four main tabs:
 
 | Tab | Purpose |
 | --- | --- |
 | **Gas reactor** | Enter a single homogeneous gas-phase reactor case and generate an RMG input file. |
 | **Input file** | Edit the current RMG Python input, open or save files, or load the official example. |
 | **Execution & output** | Set the project folder and process count, start or stop RMG and inspect logs and output. |
+| **Results** | Browse saved core species, reactions, molecular structures, thermochemistry, simulation profiles and output files. |
 
 The visual builder writes its generated input to the editor. The editor is the authoritative source for a calculation. Changing values in the gas reactor form does not change the editor until **Generate input →** is used and the replacement is confirmed.
 
@@ -87,7 +88,7 @@ Start with the official minimal ethane example to become familiar with installat
 6. Use **Browse** to choose a project folder. For this tutorial, the default **RMG Projects** folder is also suitable.
 7. Set **Processes** to `1`.
 8. Click **Run current input**. Follow the execution log while RMG loads its database and builds the mechanism.
-9. When the status reports **Run completed**, click **Open run folder** to inspect the files. Use **View mechanism HTML** when `output.html` is available.
+9. When the status reports **Run completed**, the application opens **Results**. Inspect the tables and profiles, or open the original HTML report when available.
 
 This example has been used for the project's automated RMG 4.0.0 acceptance test. Matching the validated example depends on using the same engine, database and settings.
 
@@ -213,11 +214,26 @@ Typical files are listed below. Additional outputs depend on the RMG input optio
 | `chemkin/species_dictionary.txt` | Species labels and chemical structures in RMG adjacency-list format, when generated. |
 | `output.html` | Native RMG HTML mechanism report, if enabled and generated. |
 
-Use **Open run folder** to browse the latest run directly in Windows File Explorer. The desktop log is available while RMG runs, but mechanism files may not be available until the export stage completes. If the export fails, the execution log identifies the retained Linux workspace. **View mechanism HTML** opens the native report in your default browser if that file exists.
+Use **Open run folder** to browse the latest run directly in Windows File Explorer. The desktop log is available while RMG runs, but mechanism files may not be available until the export stage completes. If the export fails, the execution log identifies the retained Linux workspace. **Official HTML** opens the native report in your default browser if that file exists.
 
 When documenting a calculation, retain the entire run folder. The engine record in `run.json` identifies the RMG and database commits and, for source installations, a SHA-256 hash of the installed package manifest. Inspect the corresponding engine installation to retrieve its package list. These records help reproduce a calculation and diagnose differences between versions.
 
 RMG Desktop does not post-process reaction mechanisms into engineering design conclusions. Use appropriate kinetic modeling tools and independent validation to analyze the generated model.
+
+## Viewing results in RMG Desktop
+
+The Results tab opens automatically after successful completion. To view an existing calculation without running it again, open **Results → Latest run** to load the most recently modified run metadata in the selected project folder, or choose **Open saved run…** and select an individual run directory. The viewer works with saved results from earlier RMG Desktop versions and does not require a running RMG engine.
+
+The summary displays the number of records in the final core CHEMKIN mechanism, the engine version and the status recorded in the run metadata. An incomplete or external run may display a warning. The species and reaction tables contain core records; the edge mechanism, if available, is accessible as a raw file.
+
+| View | Content |
+| --- | --- |
+| **Species** | Search and page through CHEMKIN species labels. Select a species to inspect its original exported molecular image, adjacency list and NASA thermochemistry record when available. |
+| **Reactions** | Search reaction equations and family or library annotations. Select a record to inspect its original CHEMKIN line, kinetic coefficients and continuation lines. The REACTIONS header identifies the declared units. No rate constants are recalculated or converted by the viewer. |
+| **Simulation profiles** | Choose a saved reactor and model size. The original RMG plot and CSV file are available in separate subtabs when generated. The most recent saved model size for each reactor is listed first. |
+| **Output files** | Browse read-only previews of input, metadata, logs, CHEMKIN, species dictionary, Cantera YAML and profile CSV files when present. Larger files have a bounded preview. Open the run folder for their complete contents. |
+
+Use **Official HTML report** to open the original upstream report in your browser, if it exists. The in-app viewer does not render HTML or execute code from saved result files. Only inspect files from trusted calculations.
 
 ## Engine management and updates
 
@@ -299,6 +315,6 @@ Removing a WSL distribution would delete its installed Linux engines, environmen
 
 RMG Desktop v0.3.2 has passed its unit tests, the Windows packaging and GUI construction tests, and the [Linux RMG 4.0.0 acceptance benchmark](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52891478125). The benchmark compares the official minimal ethane example with the identical case generated by the graphical builder. The parsed inputs, normalized final CHEMKIN output and normalized species dictionaries are compared.
 
-The updated benchmark exercises the native Linux workspace and result export. RMG 4.0.0 has been installed and started on Windows using v0.3.1. Successful Windows result export with v0.3.2 remains to be confirmed. Other RMG versions, optional runtimes and chemical systems have not been established as equivalent by this one benchmark.
+The updated benchmark exercises the native Linux workspace and result export. RMG 4.0.0 has been installed and started on Windows using v0.3.1. A successful v0.3.2 example calculation has been reported on Windows. The v0.4.0 viewer reads the saved results without changing the engine or calculation path. Other RMG versions, optional runtimes and chemical systems have not been established as equivalent by this one benchmark.
 
 For research, document the actual engine and database provenance, review the generated model and perform the relevant convergence and experimental comparisons. Cite the [upstream RMG publications](https://github.com/ReactionMechanismGenerator/RMG-Py#how-to-cite) in scientific work using RMG. Refer to the upstream manuals for the physical meaning, applicability and limitations of each modeling option.
