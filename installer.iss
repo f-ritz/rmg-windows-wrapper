@@ -1,13 +1,13 @@
 [Setup]
 AppId=RMGDesktop.FritzWolfram
 AppName=RMG Desktop
-AppVersion=0.4.0
+AppVersion=0.5.0
 AppPublisher=Fritz Wolfram
 DefaultDirName={localappdata}\Programs\RMG Desktop
 DefaultGroupName=RMG Desktop
 PrivilegesRequired=lowest
 OutputDir=dist
-OutputBaseFilename=RMG-Desktop-Setup-0.4.0
+OutputBaseFilename=RMG-Desktop-Setup-0.5.0
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

@@ -146,3 +146,12 @@ class StudyControls:
         box.pack(fill="both", expand=True)
         box.insert("1.0", f"A  {folders[0]}\nB  {folders[1]}\n\n{report}")
         box.configure(state="disabled")
+        def save_report():
+            path = filedialog.asksaveasfilename(parent=window, defaultextension=".txt",
+                                                filetypes=[("Comparison report", "*.txt")])
+            if path:
+                try:
+                    Path(path).write_text(box.get("1.0", "end-1c"), encoding="utf-8")
+                except OSError as exc:
+                    messagebox.showerror("Export report", str(exc), parent=window)
+        ttk.Button(window, text="Save comparison report…", command=save_report).pack(pady=6)

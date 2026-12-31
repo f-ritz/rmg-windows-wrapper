@@ -6,4 +6,4 @@ Use **Gas reactor** for the primary condition. Under **Advanced**, enter additio
 
 **Compare runs** opens two saved folders and compares exact CHEMKIN species labels and equation strings with duplicate counts. Renumbering can produce differences. Equal equations can have different rates. Check both logs for completion.
 
-This development branch has no new installer. Advanced cases still need upstream scientific validation.
+Use **Save comparison report** to export the displayed results as text. Advanced cases still need upstream scientific validation.

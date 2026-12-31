@@ -23,7 +23,7 @@ jobs:
       - name: Smoke-test saved results viewer
         run: python scripts/smoke_results.py
       - name: Verify viewer against the official ethane output
-        if: github.event_name == 'push' && github.event.head_commit.message == 'Add native saved-results browser and release 0.4.0'
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Publish RMG Desktop 0.5.0 preview'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
@@ -46,60 +46,61 @@ jobs:
           if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
           & $iscc installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check Windows payload and installer with Defender
+        shell: pwsh
+        run: |
+          $status = Get-MpComputerStatus
+          $status | Format-List AntivirusEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+          if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled -or !$status.AntivirusSignatureLastUpdated -or $status.AntivirusSignatureLastUpdated -lt (Get-Date).AddDays(-2)) {
+            throw "Active Defender with recent definitions required for this check."
+          }
+          $dir = (Resolve-Path dist).Path
+          $before = Get-ChildItem $dir -Recurse -File | Get-FileHash
+          Start-MpScan -ScanType CustomScan -ScanPath $dir -ErrorAction Stop
+          $hits = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { ($_.Resources -join ' ').Contains($dir, [StringComparison]::OrdinalIgnoreCase) })
+          if ($hits.Count) {
+            Get-MpThreat | Format-List ThreatName,ThreatID
+            throw "Defender detection in build output."
+          }
+          $after = Get-ChildItem $dir -Recurse -File | Get-FileHash
+          if (Compare-Object $before $after -Property Path,Hash) { throw "Build files changed during scan." }
+          Get-FileHash dist/RMG-Desktop-Setup-*.exe
       - uses: actions/upload-artifact@v4
         with:
           name: RMG-Desktop-Windows-Installer
           path: dist/RMG-Desktop-Setup-*.exe
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish RMG Desktop 0.5.0 preview')
     needs: test-and-build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: RMG-Desktop-Windows-Installer
-      - name: Publish prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" ./*.exe --repo "${{ github.repository }}" --prerelease --generate-notes
-  preview-031:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Repair WSL account provisioning and release 0.3.1'
-    needs: test-and-build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: RMG-Desktop-Windows-Installer
-      - name: Publish Windows setup hotfix
+          path: publish
+      - name: Publish Windows preview with security notice
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          sha256sum RMG-Desktop-Setup-0.3.1.exe > SHA256SUMS.txt
-          gh release create v0.3.1 RMG-Desktop-Setup-0.3.1.exe SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'RMG Desktop 0.3.1' --notes 'Windows x64 preview. Close 0.3.0 and install over it to resume managed Ubuntu setup. Repairs missing useradd lookup and checks the account home. Windows packaging, GUI smoke and simulated setup recovery tested. Interactive WSL setup remains unverified. The unchanged 4.0.0 source build passed the minimal ethane comparison in 0.3.0. Only run trusted inputs.'
-          gh release view v0.3.1 --json url,assets --jq '.url, .assets[].name'
-
-  preview-040:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Add native saved-results browser and release 0.4.0'
-    needs: test-and-build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: RMG-Desktop-Windows-Installer
-      - name: Publish Windows preview
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          sha256sum RMG-Desktop-Setup-0.4.0.exe > SHA256SUMS.txt
-          gh release create v0.4.0 RMG-Desktop-Setup-0.4.0.exe SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title 'RMG Desktop 0.4.0 — Native results viewer' --notes 'New Results tab opens after a completed calculation. Browse saved runs, molecular images, adjacency lists, thermochemistry, searchable annotated reaction records, RMG simulation plots and output files. Existing engines and v0.3.2 run folders remain compatible. No RMG engine changes or reinstallation. Windows packaging, automated tests and GUI checks with the actual RMG 4.0.0 ethane output passed (26 core species, 66 reactions). Scientific mechanism generation remains the validated v0.3.2 backend; the viewer reads original files and does not calculate new rates. Development preview.'
-          gh release view v0.4.0 --json url,assets --jq '.url, .assets[].name'
+          set -eu
+          tag="$GITHUB_REF_NAME"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then tag=v0.5.0; fi
+          cp docs/installer-warning.md notes.md
+          echo >> notes.md
+          if [ "$tag" = v0.5.0 ]; then
+            echo 'Advanced gas reactor conditions, family selection, solver controls, project files and exportable exact-text mechanism comparisons. The default ethane input is unchanged. Advanced cases have not been scientifically validated.' >> notes.md
+          fi
+          echo >> notes.md
+          echo "Windows development preview. Unit and GUI smoke tests passed. The CI on-demand scan reported no matching detection. This does not guarantee safety or Microsoft clearance. [Build record]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." >> notes.md
+          cd publish
+          file="RMG-Desktop-Setup-${tag#v}.exe"
+          sha256sum "$file" > SHA256SUMS.txt
+          gh release create "$tag" "$file" SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "RMG Desktop ${tag#v}" --notes-file ../notes.md
+          gh release view "$tag" --json url,assets,body --jq '.url,.body,.assets[].digest'
