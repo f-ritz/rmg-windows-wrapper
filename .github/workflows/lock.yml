@@ -1,0 +1,23 @@
+name: Extract official Linux package list
+on:
+  push:
+    paths: ['.github/workflows/lock.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Export dependencies from upstream image
+        run: |
+          image=reactionmechanismgenerator/rmg:4.0.0
+          docker pull -q "$image"
+          docker inspect --format '{{index .RepoDigests 0}}' "$image"
+          docker run --rm --network none --entrypoint conda "$image" list -n rmg_env --explicit --sha256 > explicit.txt
+          grep '^@EXPLICIT' explicit.txt
+          gzip -c explicit.txt | base64 | sed 's/^/LOCKDATA /'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-64
+          path: explicit.txt
