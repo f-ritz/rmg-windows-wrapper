@@ -22,7 +22,7 @@ jobs:
       - name: Package GUI
         run: |
           python -m pip install pyinstaller==6.11.1
-          python -m PyInstaller --clean --noconfirm --windowed --name "RMG Desktop" launch.py
+          python -m PyInstaller --clean --noconfirm --windowed --add-data "rmg_desktop/linux-64-4.0.0.lock:rmg_desktop" --name "RMG Desktop" launch.py
       - name: Build Windows installer
         shell: pwsh
         run: |

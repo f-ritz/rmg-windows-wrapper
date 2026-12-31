@@ -106,9 +106,9 @@ def owned():
     if WINDOWS and not (app_data() / "managed-wsl").is_file():
         raise RuntimeError("Unrecognized WSL distribution name. Refusing to change an existing distribution.")
 
-def stream(args, emit, *, timeout=None):
+def stream(args, emit, *, timeout=None, stdin=None):
     # Popen is used by the caller for long-running simulations; no shell interpolation.
-    process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    process = subprocess.Popen(args, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, encoding="utf-8", errors="replace", bufsize=1, creationflags=NO_WINDOW)
     try:
         for line in process.stdout:
@@ -177,7 +177,14 @@ def check(engine):
 def install(version, emit):
     tag = version_tag(version)
     build = uuid.uuid4().hex
-    if stream(shell(source.INSTALL, build, tag), emit):
+    command = shell(source.INSTALL, build, tag)
+    if tag == "4.0.0":
+        lock = Path(__file__).with_name("linux-64-4.0.0.lock")
+        with lock.open("rb") as manifest:
+            result = stream(command, emit, stdin=manifest)
+    else:
+        result = stream(command, emit)
+    if result:
         raise RuntimeError("Source installation failed. Check the build log and matching release tags.")
     engine = verify_engine(tag, build)
     save_engine(engine)

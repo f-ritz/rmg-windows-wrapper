@@ -98,3 +98,19 @@ class SourceTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 backend.install("4.0.0", print)
             save.assert_not_called()
+
+class LockTests(unittest.TestCase):
+    def test_linux_manifest(self):
+        path = Path(backend.__file__).with_name("linux-64-4.0.0.lock")
+        rows = [s for s in path.read_text().splitlines() if s and not s.startswith("#")]
+        self.assertEqual(rows[0], "@EXPLICIT")
+        self.assertGreater(len(rows), 100)
+        for row in rows[1:]:
+            self.assertRegex(row, r"^https://conda\.anaconda\.org/(conda-forge|rmg)/(linux-64|noarch)/[^/]+#[a-f0-9]{64}$")
+
+    @patch.object(backend, "WINDOWS", False)
+    def test_future_versions_use_upstream(self):
+        with patch.object(backend, "stream", return_value=1) as run:
+            with self.assertRaises(RuntimeError):
+                backend.install("4.1.0", print)
+            self.assertNotIn("stdin", run.call_args.kwargs)

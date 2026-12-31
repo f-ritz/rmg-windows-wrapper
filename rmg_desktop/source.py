@@ -35,6 +35,10 @@ mkdir -p "$(dirname "$base")"
 mkdir "$base"
 cd "$base"
 trap 'if [[ ! -f ready ]]; then rm -rf -- "$base"; fi' EXIT
+if [[ "$2" == 4.0.0 ]]; then
+    tr -d '\r' > "$base/dependencies.txt"
+    grep -qx '@EXPLICIT' "$base/dependencies.txt"
+fi
 echo "Downloading Micromamba for Linux x64"
 curl --retry 3 -fsSL https://micro.mamba.pm/api/micromamba/linux-64/2.3.3 |
     tar -xj bin/micromamba
@@ -50,8 +54,13 @@ for repo in RMG-Py RMG-database; do
     git -C "$repo" checkout --detach FETCH_HEAD
 done
 cd RMG-Py
-echo "Resolving upstream environment"
-"$mm" create -y -p "$envdir" -f environment.yml
+if [[ "$2" == 4.0.0 ]]; then
+    echo "Installing pinned upstream dependencies"
+    "$mm" create -y -p "$envdir" -f "$base/dependencies.txt"
+else
+    echo "Resolving upstream environment"
+    "$mm" create -y -p "$envdir" -f environment.yml
+fi
 echo "Compiling RMG"
 "$mm" run -p "$envdir" make
 cd "$base"
