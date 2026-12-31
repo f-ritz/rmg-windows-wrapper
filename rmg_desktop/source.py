@@ -118,7 +118,29 @@ def copy_tree(src, dst, exclude=()):
 
 def wait_for_job(child, flag):
     # Stop reaches the engine and its child processes, not the export task.
+    import time
+    start = previous = time.monotonic()
+    last_ticks = 0
     while child.poll() is None:
+        now = time.monotonic()
+        if sys.platform.startswith("linux") and now - previous >= 3:
+            try:
+                ticks = rss = 0
+                for stat in pathlib.Path("/proc").glob("[0-9]*/stat"):
+                    try:
+                        fields = stat.read_text().rsplit(")", 1)[1].split()
+                        if int(fields[2]) == child.pid:
+                            ticks += int(fields[11]) + int(fields[12])
+                            rss += int(fields[21])
+                    except (OSError, ValueError, IndexError):
+                        continue
+                cpu = max(0, ticks-last_ticks)*100/os.sysconf("SC_CLK_TCK")/(now-previous)
+                memory = rss*os.sysconf("SC_PAGE_SIZE")/1048576
+                print(f"[resources] Elapsed {now-start:.0f} s | CPU {cpu:.0f}% | RSS {memory:.0f} MiB", flush=True)
+                last_ticks = ticks
+            except OSError:
+                pass
+            previous = now
         if flag.exists():
             try:
                 os.killpg(child.pid, signal.SIGTERM)

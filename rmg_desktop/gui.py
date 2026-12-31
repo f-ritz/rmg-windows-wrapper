@@ -15,7 +15,9 @@ from .results_view import ResultsView
 
 from .studies import StudyControls, advanced
 
-class App(StudyControls, tk.Tk):
+from .jobs import Jobs
+
+class App(Jobs, StudyControls, tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("RMG Desktop · " + __version__)
@@ -108,6 +110,10 @@ class App(StudyControls, tk.Tk):
         ttk.Button(bar2, text="Open run folder", command=lambda:self.open_result(False)).pack(side="left")
         ttk.Button(bar2, text="View results", command=self.view_results).pack(side="left", padx=6)
         ttk.Button(bar2, text="Official HTML", command=lambda:self.open_result(True)).pack(side="left")
+        self.metrics = tk.StringVar()
+        ttk.Label(self.execution,textvariable=self.metrics,wraplength=800).pack(anchor="w")
+        self.add_jobs(tabs)
+        self.continuation = None
         self.log = tk.Text(self.execution, bg="#142637", fg="#d6e7f4", font=("Consolas",10), wrap="word", state="disabled")
         scroll = ttk.Scrollbar(self.execution, orient="vertical", command=self.log.yview)
         scroll.pack(side="right",fill="y")
@@ -176,10 +182,21 @@ class App(StudyControls, tk.Tk):
                 self.status.set("Action needs attention")
                 self.event("log", "\nERROR: "+data+"\n")
                 messagebox.showerror("RMG Desktop",data)
+            elif kind == "metrics":
+                self.metrics.set(data.strip())
+            elif kind == "job_finished":
+                row,state = data
+                if row:
+                    self.table.set(row,"status",state)
+            elif kind == "continue_batch":
+                self.continuation = data
             elif kind == "done":
                 self.set_busy(False); self.job=None; self.stop_button.configure(state="disabled")
                 try: self.refresh()
                 except Exception as e: messagebox.showerror("Engine registry",str(e))
+                if self.continuation:
+                    args,self.continuation = self.continuation,None
+                    self.continue_batch(*args)
             elif kind == "new_release":
                 self.after(150,lambda v=data:self.offer_update(v))
             elif kind == "source":
@@ -276,24 +293,10 @@ class App(StudyControls, tk.Tk):
         if path: self.root_dir.set(path)
 
     def start(self):
-        try:
-            engine=self.selected(); cpus=int(self.cpus.get()); root=self.root_dir.get()
-            if cpus<1: raise ValueError("Process count must be positive.")
-            source=self.source.get("1.0","end-1c")
-            folder=backend.prepare_run(root,source,engine)
-        except Exception as e: messagebox.showerror("Cannot run",str(e)); return
-        self.running_engine=engine
-        self.folder=folder; self.job="rmg-desktop-"+uuid.uuid4().hex
-        name=self.job
-        self.tabs.select(self.execution); self.status.set("Running RMG…")
-        self.stop_button.configure(state="normal")
-        def action():
-            backend.run(engine,folder,name,cpus,lambda s:self.event("log",s))
-            self.event("status","Run completed")
-            self.event("results",folder)
-        self.work(action)
+        self.launch_jobs([("", ("Current input", self.source.get("1.0","end-1c"), None))])
 
     def cancel(self):
+        self.halt.set()
         name=self.job
         if name:
             def stop():
