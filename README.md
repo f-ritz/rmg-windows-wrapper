@@ -1,23 +1,140 @@
-# RMG Desktop 0.3.1
+# RMG Desktop
 
-Independent Windows x64 development preview. Interactive Windows setup remains unverified. Results from earlier container builds do not validate this backend.
+**A Windows desktop interface for the Reaction Mechanism Generator (RMG-Py).**
 
-## Setup
+[![Release](https://img.shields.io/github/v/release/f-ritz/rmg-windows-wrapper?include_prereleases&label=release)](https://github.com/f-ritz/rmg-windows-wrapper/releases)
+[![Windows build](https://github.com/f-ritz/rmg-windows-wrapper/actions/workflows/build.yml/badge.svg)](https://github.com/f-ritz/rmg-windows-wrapper/actions/workflows/build.yml)
+[![RMG acceptance benchmark](https://github.com/f-ritz/rmg-windows-wrapper/actions/workflows/benchmark.yml/badge.svg)](https://github.com/f-ritz/rmg-windows-wrapper/actions/workflows/benchmark.yml)
 
-Use a current WSL2 installation with named distribution support and virtualization enabled. Run the Windows installer or launch with Python 3.12 and Tk using `python launch.py`. Approve first-launch setup and restart Windows if prompted. Allow several GB for downloads and additional disk space for compilation.
+[Download for Windows](https://github.com/f-ritz/rmg-windows-wrapper/releases) · [User guide](docs/user-guide.md) · [Report an issue](https://github.com/f-ritz/rmg-windows-wrapper/issues) · [RMG documentation](https://reactionmechanismgenerator.github.io/RMG-Py/)
 
-RMG Desktop provisions Ubuntu 24.04 in RMG-Desktop-Engine. Ubuntu package setup uses root. A separate unprivileged account builds and runs RMG. No Docker or Podman installation is required. Previously registered Podman engines remain selectable with their existing runtime.
+RMG Desktop provides a graphical workflow for installing the official RMG-Py engine, preparing simulation inputs, generating chemical kinetic mechanisms and reviewing results on Windows. It manages RMG's Linux environment through WSL2, so routine installation and execution can be performed from the desktop application.
 
-The app checks the [latest official RMG-Py release](https://github.com/ReactionMechanismGenerator/RMG-Py/releases/latest) on startup. It fetches matching numeric or v-prefixed release tags for RMG-Py and RMG-database, creates an isolated Micromamba environment and runs make. Missing tags or failed checks prevent registration. Additional installations require confirmation. Each build retains its own sources, database, environment and explicit package list under ~/.local/share/rmg-desktop in Linux. Uninstalling the GUI leaves these and your projects intact.
+The project is an independent frontend for [RMG-Py](https://github.com/ReactionMechanismGenerator/RMG-Py) and [RMG-database](https://github.com/ReactionMechanismGenerator/RMG-database). It downloads official upstream releases and uses their original source code and database.
 
-## Running a case
+> **Development preview — v0.3.1.** Windows packaging, automated tests and the Linux source-installation benchmark have passed. The complete interactive Windows provisioning workflow is still undergoing verification.
 
-**Only open and run trusted inputs.** Source runs have network access and can access mounted Windows files. The editor checks Python syntax only. Use Gas reactor → Generate input, load the official example or open an input.py. Supply custom assets separately. Select the engine, output directory and process count, then run. Each job saves the input, log and run.json with upstream commits and package-list checksum. Optional Julia/RMS setup is outside this preview.
+## Features
+
+- **Managed installation.** Automatically provision a dedicated Ubuntu 24.04 environment, fetch stable RMG releases and install their dependencies with Micromamba.
+- **Version management.** Install new releases alongside existing engines and select an engine for each run.
+- **Gas reactor builder.** Configure temperature, pressure, composition, termination criteria and library selections using form fields.
+- **Input editor.** Open, edit and save existing RMG Python input files or load the official ethane example.
+- **Execution control.** Choose a project folder and process count, monitor live output and stop an active calculation.
+- **Results and reproducibility.** Retain each run's input, log, CHEMKIN outputs and engine provenance in an individual run directory.
+
+New source installations require **no Docker or Podman**.
+
+## Installation
+
+### System requirements
+
+| Requirement | Details |
+| --- | --- |
+| Operating system | Windows x64 with a current WSL2 installation |
+| Processor | Modern x86-64 CPU with hardware virtualization enabled |
+| Storage | Several GB for Ubuntu, RMG, its database and dependencies, plus space for compilation and project results |
+| Internet | Required for first-time setup and release downloads |
+| Software | WSL2 with named distribution support. Ubuntu and Micromamba are provisioned by the application. |
+
+The Windows installer includes the graphical frontend. A separate Python installation on Windows is unnecessary.
+
+### Getting started
+
+1. Download [RMG-Desktop-Setup-0.3.1.exe](https://github.com/f-ritz/rmg-windows-wrapper/releases/download/v0.3.1/RMG-Desktop-Setup-0.3.1.exe) and run the installer.
+2. Launch **RMG Desktop**. If WSL is unavailable, use **WSL setup**, approve the Windows prompt and restart if requested.
+3. Approve first-launch setup when prompted. The application installs a managed Ubuntu distribution named `RMG-Desktop-Engine` and prepares the official RMG engine.
+4. Open **Execution & output** to follow the installation log. First-time setup can take substantially longer than subsequent launches.
+5. Wait until an engine is listed in the selector and the application reports that RMG is ready or available.
+
+For detailed setup, upgrade and recovery instructions, see the [user guide](docs/user-guide.md#installation-and-first-launch).
+
+### Run the official example
+
+1. Select an installed RMG engine.
+2. Open **Input file** and click **Load official ethane example**. Confirm that it may replace the current editor contents.
+3. Open **Execution & output**, choose a project folder and set **Processes** to `1`.
+4. Click **Run current input**.
+5. When the calculation finishes, select **Open run folder** or **View mechanism HTML** (if the report was generated).
+
+The example is retrieved directly from the installed upstream release. The graphical gas reactor form also starts with the corresponding ethane case.
+
+**Run trusted inputs only.** RMG input files are executable Python. The source engine runs under WSL and can access the network and mounted Windows files.
+
+## Documentation
+
+| Topic | Reference |
+| --- | --- |
+| First launch, updates and WSL setup | [Installation and setup](docs/user-guide.md#installation-and-first-launch) |
+| Guided example | [Your first calculation](docs/user-guide.md#your-first-calculation) |
+| Reactor inputs and custom cases | [Gas reactor builder](docs/user-guide.md#gas-reactor-builder) and [Input file editor](docs/user-guide.md#input-file-editor) |
+| Output formats and provenance | [Run files and results](docs/user-guide.md#run-files-and-results) |
+| Error recovery | [Troubleshooting](docs/user-guide.md#troubleshooting) |
+| Advanced RMG input syntax and chemistry | [Official RMG user's guide](https://reactionmechanismgenerator.github.io/RMG-Py/users/rmg/) |
+
+## Engine installation and versioning
+
+RMG Desktop checks the [latest stable upstream RMG-Py release](https://github.com/ReactionMechanismGenerator/RMG-Py/releases/latest), fetches matching release tags of RMG-Py and RMG-database, creates an isolated Micromamba environment and compiles RMG using its upstream build process.
+
+Each successful source installation retains its own engine, database, environment and package manifest. Installing an additional version does not remove previous installations. Existing Podman-based engines from earlier versions remain selectable when their original runtime is available.
+
+RMG 4.0.0 uses a bundled [Linux dependency manifest](rmg_desktop/linux-64-4.0.0.lock) with explicit package URLs and SHA-256 hashes exported from the official upstream image. Later versions use their upstream `environment.yml` and require separate compatibility testing.
 
 ## Verification
 
-Run `python -m unittest discover -s tests -v`. Linux CI runs `python scripts/benchmark.py --version 4.0.0` to compare the official minimal ethane example against generated input, normalized CHEMKIN and species dictionaries. Windows CI builds the installer and smoke-tests window construction. Neither exercises interactive WSL setup. See [RMG-Py](https://github.com/ReactionMechanismGenerator/RMG-Py) for citations and licensing.
+| Validation | v0.3.1 status |
+| --- | --- |
+| Unit and simulated setup recovery tests | Passed |
+| Windows installer build and GUI smoke test | [Passed](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52882021986) |
+| RMG 4.0.0 source installation on Linux | [Passed](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52882021948) |
+| Official minimal ethane input and mechanism comparison | [Passed](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52882021948) |
+| Interactive first-time WSL setup on Windows | Verification in progress |
 
-### Linux dependency manifest
+The acceptance benchmark independently runs the upstream minimal ethane example and the input generated by RMG Desktop. It compares their parsed Python input structure, normalized CHEMKIN mechanism and species dictionary. This is a validation of the documented example using RMG 4.0.0. Other reaction systems, reactor configurations and future engine releases require their own validation.
 
-For 4.0.0 the installer skips solving and uses the explicit package URLs and SHA-256 hashes exported from reactionmechanismgenerator/rmg@sha256:30ef9094a74b090cd6623747dfff85bf9d763429544f75f26515d4d61804fde8 by the [export workflow](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52875903897). Docker is used only for this maintainer export. The manifest targets modern x86-64 CPUs. Other versions use upstream environment.yml and require separate testing.
+Optional Julia/ReactionMechanismSimulator (RMS) setup is outside the current preview.
+
+## Development
+
+The source frontend uses Python 3.12 and Tkinter. From a checkout, launch the interface or run its unit tests:
+
+```sh
+python launch.py
+python -m unittest discover -s tests -v
+```
+
+The scientific acceptance benchmark requires Linux, build dependencies, internet access and adequate disk space:
+
+```sh
+python scripts/benchmark.py --version 4.0.0
+```
+
+The benchmark records both runs and their comparison under `benchmark-results/`. The Windows installer is built with PyInstaller and Inno Setup through [GitHub Actions](.github/workflows/build.yml).
+
+| Path | Purpose |
+| --- | --- |
+| `rmg_desktop/gui.py` | Desktop interface |
+| `rmg_desktop/backend.py` | WSL provisioning, engine discovery, run management and provenance |
+| `rmg_desktop/source.py` | Upstream source installation and execution scripts |
+| `rmg_desktop/model.py` | Gas reactor input generation |
+| `tests/` | Unit and setup recovery tests |
+| `scripts/benchmark.py` | Upstream example acceptance benchmark |
+| `installer.iss` | Windows installer configuration |
+
+### Dependency manifest provenance
+
+The Linux 4.0.0 manifest was exported by the [dependency extraction workflow](https://github.com/f-ritz/rmg-windows-wrapper/actions/runs/52875903897) from the official image identified by:
+
+```text
+reactionmechanismgenerator/rmg@sha256:30ef9094a74b090cd6623747dfff85bf9d763429544f75f26515d4d61804fde8
+```
+
+Container tooling is used for this maintainer-side export only. The Windows source installer reads the bundled manifest directly.
+
+## Attribution
+
+Developed by Fritz Wolfram as an independent Windows frontend.
+
+The scientific engine and chemical database are provided by the RMG project. For publications using RMG, follow the [upstream citation guidance](https://github.com/ReactionMechanismGenerator/RMG-Py#how-to-cite) and report the engine and database versions used. RMG-Py and RMG-database retain their respective upstream licenses.
+
+See [RMG-Py](https://github.com/ReactionMechanismGenerator/RMG-Py) and [RMG-database](https://github.com/ReactionMechanismGenerator/RMG-database) for their source code, documentation and licensing information.
