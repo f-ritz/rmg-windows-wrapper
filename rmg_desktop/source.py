@@ -88,30 +88,103 @@ git -C RMG-database rev-parse HEAD
 sha256sum packages.txt | cut -d' ' -f1
 """
 
-# A separate process group lets Stop reach worker processes as well as Python.
+# Run on Linux storage; copying file contents to the project folder avoids
+# DrvFS failures when upstream uses shutil.copy2 to preserve timestamps.
 SUPERVISOR = r"""
-import os, pathlib, signal, subprocess, sys
-flag = pathlib.Path.home() / ".local/share/rmg-desktop" / sys.argv[1]
-child = subprocess.Popen(sys.argv[2:], start_new_session=True)
-try:
+import os, pathlib, shutil, signal, subprocess, sys, tempfile
+
+# The Windows frontend owns these files. Never overwrite them with staged output.
+RESERVED = {"input.py", "desktop.log", "run.json"}
+
+
+def copy_tree(src, dst, exclude=()):
+    # Copy file bytes and directory structure without copying filesystem metadata.
+    if dst.is_symlink():
+        raise OSError(f"Refusing to write through a symbolic link: {dst}")
+    dst.mkdir(parents=True, exist_ok=True)
+    for item in src.iterdir():
+        if item.name in exclude:
+            continue
+        target = dst / item.name
+        if item.is_symlink() or target.is_symlink():
+            raise OSError(f"Cannot copy symbolic link: {item}")
+        if item.is_dir():
+            copy_tree(item, target)
+        elif item.is_file():
+            shutil.copyfile(item, target)
+        else:
+            raise OSError(f"Cannot copy non-regular file: {item}")
+
+
+def wait_for_job(child, flag):
+    # Stop reaches the engine and its child processes, not the export task.
     while child.poll() is None:
         if flag.exists():
-            os.killpg(child.pid, signal.SIGTERM)
+            try:
+                os.killpg(child.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
             try:
                 child.wait(timeout=5)
             except subprocess.TimeoutExpired:
-                os.killpg(child.pid, signal.SIGKILL)
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
             break
         try:
             child.wait(timeout=.25)
         except subprocess.TimeoutExpired:
             pass
-    sys.exit(child.wait())
-finally:
-    flag.unlink(missing_ok=True)
+    return child.wait()
+
+
+def main(args):
+    flag_name, project_arg, *command = args
+    root = pathlib.Path.home() / ".local/share/rmg-desktop"
+    flag = root / flag_name
+    project = pathlib.Path(project_arg)
+    staging = root / "runs"
+    stage = None
+    try:
+        staging.mkdir(parents=True, exist_ok=True)
+        stage = pathlib.Path(tempfile.mkdtemp(prefix=flag.stem + "-", dir=staging))
+        print(f"Linux run workspace: {stage}", flush=True)
+        copy_tree(project, stage, exclude={"desktop.log", "run.json"})
+        code = 1
+        try:
+            if flag.exists():
+                code = 130
+            else:
+                child = subprocess.Popen(
+                    command + ["-o", str(stage), str(stage / "input.py")],
+                    cwd=stage, start_new_session=True,
+                )
+                code = wait_for_job(child, flag)
+        except Exception as exc:
+            print(f"RMG execution failed: {exc}", flush=True)
+        print("Copying run results to the project folder...", flush=True)
+        copy_tree(stage, project, exclude=RESERVED)
+    except Exception as exc:
+        print(f"Could not prepare or export the Linux run workspace: {exc}", flush=True)
+        if stage is not None:
+            print(f"Staged run files retained at: {stage}", flush=True)
+        return 1
+    else:
+        try:
+            shutil.rmtree(stage)
+        except OSError as exc:
+            print(f"Results exported. Temporary workspace retained at {stage}: {exc}", flush=True)
+        print("Run results exported.", flush=True)
+        return code
+    finally:
+        flag.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
 """
 
 RUN = COMMON + r"""
-cd "$2"
-exec /usr/bin/python3 -c "$5" "$3" "$mm" run -p "$envdir" python -u "$base/RMG-Py/rmg.py" -n "$4" -o "$PWD" "$PWD/input.py"
+exec /usr/bin/python3 -u -c "$5" "$3" "$2" "$mm" run -p "$envdir" python -u "$base/RMG-Py/rmg.py" -n "$4"
 """
