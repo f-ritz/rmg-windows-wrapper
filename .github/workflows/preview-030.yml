@@ -1,0 +1,29 @@
+name: Publish verified 0.3.0 preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preview-030.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: f-ritz/rmg-windows-wrapper
+      TARGET: ac296330b930a52e19b21086795d4f7cfcd924ca
+    steps:
+      - name: Verify builds and publish tested installer
+        run: |
+          set -eu
+          for id in 52876156784 52876156811; do
+            test "$(gh run view "$id" --json headSha --jq .headSha)" = "$TARGET"
+            test "$(gh run view "$id" --json conclusion --jq .conclusion)" = success
+          done
+          gh run download 52876156784 -n RMG-Desktop-Windows-Installer
+          sha256sum RMG-Desktop-Setup-0.3.0.exe > SHA256SUMS.txt
+          gh release create v0.3.0 RMG-Desktop-Setup-0.3.0.exe SHA256SUMS.txt --target "$TARGET" --prerelease --title 'RMG Desktop 0.3.0' --notes 'Windows x64 development preview. Requires current WSL2 and a modern x86-64 CPU. Allow several GB and time for first-launch compilation. No Docker or Podman required. RMG 4.0.0 uses 421 pinned packages. Other releases resolve dependencies separately. Run trusted inputs only because WSL can access Windows files and the network.
+
+          Windows packaging and GUI smoke test passed. Linux source installation and the official 4.0.0 minimal ethane benchmark passed with matching normalized CHEMKIN and species dictionaries. Interactive Windows provisioning, other chemistry and Julia/RMS remain unverified.'
+          gh release view v0.3.0 --json url,assets --jq '.url, .assets[].name'
