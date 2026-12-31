@@ -60,7 +60,12 @@ jobs:
           if (!$status.AntivirusEnabled -or !$status.AMServiceEnabled) {
             throw 'Microsoft Defender is not active on this runner; scan not performed.'
           }
-          Update-MpSignature
+          $updateFailed = $false
+          try { Update-MpSignature -ErrorAction Stop }
+          catch {
+            $updateFailed = $true
+            Write-Warning "Definition update failed: $_. Attempting diagnostic scan using installed definitions only."
+          }
           Get-MpComputerStatus | Select-Object AntivirusSignatureVersion,AntivirusSignatureLastUpdated | Format-List
           $started = Get-Date
           Start-MpScan -ScanType CustomScan -ScanPath $env:AUDIT_FILE
@@ -74,6 +79,7 @@ jobs:
           }
           if (!(Test-Path -LiteralPath $env:AUDIT_FILE)) { throw 'Installer unavailable after scan.' }
           Write-Host 'No matching detection reported by Defender on this runner; this is not a guarantee of safety or Microsoft clearance.'
+          if ($updateFailed) { throw 'Definition update failed; audit is incomplete even if the diagnostic scan found no match.' }
       - name: Collect Defender detection details
         if: failure()
         shell: pwsh
