@@ -23,7 +23,7 @@ jobs:
       - name: Smoke-test saved results viewer
         run: python scripts/smoke_results.py
       - name: Verify viewer against the official ethane output
-        if: github.event_name == 'push' && github.event.head_commit.message == 'Publish RMG Desktop 0.7.0 preview'
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Publish RMG Desktop 0.8.0 preview'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
@@ -71,7 +71,7 @@ jobs:
           path: dist/RMG-Desktop-Setup-*.exe
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish RMG Desktop 0.7.0 preview')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish RMG Desktop 0.8.0 preview')
     needs: test-and-build
     runs-on: ubuntu-latest
     permissions:
@@ -91,11 +91,11 @@ jobs:
         run: |
           set -eu
           tag="$GITHUB_REF_NAME"
-          if [ "$GITHUB_REF" = refs/heads/main ]; then tag=v0.7.0; fi
+          if [ "$GITHUB_REF" = refs/heads/main ]; then tag=v0.8.0; fi
           cp docs/installer-warning.md notes.md
           echo >> notes.md
-          if [ "$tag" = v0.7.0 ]; then
-            echo 'Interactive saved profiles and sensitivity CSVs, NASA7 curves, direct reaction connections and CSV export. Saved ethane GUI smoke tested. Sensitivity data tested with synthetic samples. No flux analysis or new engine validation.' >> notes.md
+          if [ "$tag" = v0.8.0 ]; then
+            echo 'Read-only database explorer for installed source engines. Browse thermochemistry, kinetics libraries, species dictionaries and reaction families. Tested with upstream record excerpts, simulated database files and Windows GUI tests. Live Windows WSL browsing remains unverified.' >> notes.md
           fi
           echo >> notes.md
           echo "Windows development preview. Unit and GUI smoke tests passed. The CI on-demand scan reported no matching detection. This does not guarantee safety or Microsoft clearance. [Build record]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)." >> notes.md

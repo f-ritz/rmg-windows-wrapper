@@ -14,9 +14,11 @@ RMG Desktop provides a graphical workflow for installing the official RMG-Py eng
 
 The project is an independent frontend for [RMG-Py](https://github.com/ReactionMechanismGenerator/RMG-Py) and [RMG-database](https://github.com/ReactionMechanismGenerator/RMG-database). It downloads official upstream releases and uses their original source code and database.
 
-> **Development preview — v0.7.0.** The Windows execution workflow has been exercised successfully in v0.3.2. The new read-only Results viewer is tested against saved RMG output; it does not change the validated mechanism-generation backend.
+> **Development preview — v0.8.0.** The Windows execution workflow has been exercised successfully in v0.3.2. The new read-only Results viewer is tested against saved RMG output; it does not change the validated mechanism-generation backend.
 
 ## Features
+
+- **Database explorer.** Browse the selected source engine’s thermo and kinetics files, filter libraries and search within records. [Database guide](docs/user-guide.md#database-explorer).
 
 - **Analysis.** Explore time series, saved sensitivities, NASA7 properties and direct reaction connections. Export the selected data to CSV.
 
@@ -48,7 +50,7 @@ The Windows installer includes the graphical frontend. A separate Python install
 
 ### Getting started
 
-1. Download [RMG-Desktop-Setup-0.7.0.exe](https://github.com/f-ritz/rmg-windows-wrapper/releases/download/v0.7.0/RMG-Desktop-Setup-0.7.0.exe) and run the installer.
+1. Download [RMG-Desktop-Setup-0.8.0.exe](https://github.com/f-ritz/rmg-windows-wrapper/releases/download/v0.8.0/RMG-Desktop-Setup-0.8.0.exe) and run the installer.
 2. Launch **RMG Desktop**. If WSL is unavailable, use **WSL setup**, approve the Windows prompt and restart if requested.
 3. Approve first-launch setup when prompted. The application installs a managed Ubuntu distribution named `RMG-Desktop-Engine` and prepares the official RMG engine.
 4. Open **Execution & output** to follow the installation log. First-time setup can take substantially longer than subsequent launches.
